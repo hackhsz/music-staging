@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Board = require(Shared:WaitForChild("Board"))
 local CosmeticsCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
 
+local ASSETS_FOLDER = "Assets"
 local FOLDER_NAME = "Arenas"
 local SHOWN_NAME = "ArenaSkin"
 local CROWD_NAME = "Crowd"
@@ -133,7 +134,8 @@ function ArenaSkins.new(defaultRoot: Instance, onLook: (look: Look, sky: Sky?) -
 	local function show(arenaId: string)
 		clear()
 
-		local folder = ReplicatedStorage:FindFirstChild(FOLDER_NAME)
+		local assets = ReplicatedStorage:FindFirstChild(ASSETS_FOLDER)
+		local folder = if assets ~= nil then assets:FindFirstChild(FOLDER_NAME) else nil
 		local template = if arenaId ~= CosmeticsCatalog.DefaultArenaId and folder ~= nil
 			then folder:FindFirstChild(arenaId)
 			else nil

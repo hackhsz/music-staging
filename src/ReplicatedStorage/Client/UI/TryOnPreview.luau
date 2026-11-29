@@ -9,6 +9,7 @@ local PREVIEW_FOV = 30
 local PREVIEW_MARGIN = 1.25
 -- Copies of the avatar keep only what draws; a script in a ViewportFrame does nothing.
 local PREVIEW_STRIPPED = { "BaseScript", "Sound", "ParticleEmitter", "Trail", "Beam", "BillboardGui" }
+local ASSETS_FOLDER = "Assets"
 local ARENAS_FOLDER = "Arenas"
 local ARENA_CATEGORY = "arena"
 -- An arena shows as a diorama: the ground and sky pieces past this size are left
@@ -94,11 +95,12 @@ local function stripForPreview(model: Instance)
 	end
 end
 
--- An arena has no avatar to dress; its model in ReplicatedStorage.Arenas is shown
+-- An arena has no avatar to dress; its model in ReplicatedStorage.Assets.Arenas is shown
 -- instead. The default arena has none there and falls back to its glyph.
 function TryOnPreview._showArena(self: TryOnPreview, entry: any): boolean
 	local world, camera = self.world, self.camera
-	local folder = ReplicatedStorage:FindFirstChild(ARENAS_FOLDER)
+	local assets = ReplicatedStorage:FindFirstChild(ASSETS_FOLDER)
+	local folder = if assets ~= nil then assets:FindFirstChild(ARENAS_FOLDER) else nil
 	local template = if folder ~= nil then folder:FindFirstChild(entry.id) else nil
 
 	if world == nil or camera == nil or template == nil or not template:IsA("Model") then

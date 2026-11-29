@@ -4,8 +4,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 -- Animation packs are authored in Studio, not here: each Folder under
--- ReplicatedStorage.AnimationPacks is one pack, its Animations named by slot.
+-- ReplicatedStorage.Assets.AnimationPacks is one pack, its Animations named by slot.
 -- See docs/SELLING_ANIMATIONS.md for how to add one.
+local ASSETS_FOLDER = "Assets"
 local FOLDER_NAME = "AnimationPacks"
 local ID_PREFIX = "animpack-"
 local DEFAULT_GLYPH = "🕺"
@@ -120,7 +121,8 @@ if RunService:IsClient() and not game:IsLoaded() then
 	game.Loaded:Wait()
 end
 
-local root = ReplicatedStorage:FindFirstChild(FOLDER_NAME)
+local assets = ReplicatedStorage:FindFirstChild(ASSETS_FOLDER)
+local root = if assets ~= nil then assets:FindFirstChild(FOLDER_NAME) else nil
 local entries = {}
 
 for _, folder in if root ~= nil then root:GetChildren() else {} do

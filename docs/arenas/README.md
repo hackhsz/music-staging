@@ -9,9 +9,9 @@ models; keep the rules.
 
 ## Where they are
 
-- In the place: `ReplicatedStorage.Arenas.<id>`, one Model per arena, named by its id. The default arena is
+- In the place: `ReplicatedStorage.Assets.Arenas.<id>`, one Model per arena, named by its id. The default arena is
   `Workspace.Arena` (the Neon Main Stage).
-- To work on one: drag it from `ReplicatedStorage.Arenas` into Workspace. It appears at the world origin (0, 0, 0),
+- To work on one: drag it from `ReplicatedStorage.Assets.Arenas` into Workspace. It appears at the world origin (0, 0, 0),
   away from the hub island, centred on where the floor will be. Drag it back when done.
 - To send one to a modeller as a file: right-click it, **Save to File** (.rbxm). Keep .rbxm files out of the git
   repo.

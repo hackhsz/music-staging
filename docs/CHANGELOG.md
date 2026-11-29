@@ -15,6 +15,7 @@ place; until then everything sits under Unreleased.
 - `Shared/Packages` (Loader, LemonSignal) and `Shared/Utility` (Lifecycle, SafeLoader, Signal, Maid, Stepper, Solvers) replace `Shared/Util`.
 - `Client/Debug/FpsLog` prints frame-rate lines per state in Studio (`Workspace.FpsLog` turns it on or off) and `measure()` takes an A/B sample.
 - `default.project.json` keeps `SoundService.DefaultListenerLocation` on Camera, so a sync no longer resets it to Default.
+- Place assets are sorted: `ReplicatedStorage.Assets` holds Arenas, AnimationPacks, BurstVfx and UI (UIStyles, FadeGui). Unused cosmetics, effect templates and the three spare Workspace arenas wait in `ServerStorage.Misc`; the UI backups, the old Import menu and the DDS templates and remotes are in `ServerStorage.Archive`.
 
 - Style, Loadout and Shop are in the album style too: the print panel and header, slanted pink and dark tabs and buttons, plum cards with a pink frame on the picked one, and the moving background. Their layouts and behaviour are unchanged.
 
@@ -539,6 +540,7 @@ place; until then everything sits under Unreleased.
 
 - The rank-up card's code (`ProgressPopups.showRankUp`) and the unused `LobbyController.openChart`; the stage-up reveal does that job. `Progress.RankUp` and `Progress.Dim` are only hidden now and can be deleted in Studio.
 - The old DDS game's disabled server code: hub, progression, shop and settings handlers, the unit tests that covered it, the DDS client and its rival-bot template. `ReplicatedStorage/DDS` stays until FallGuard's fade template moves out of it.
+- The rest of the old DDS game (`ReplicatedStorage.DDS`), now that FallGuard's fade template lives in `ReplicatedStorage.Assets.UI`.
 - The unused SkillGapTestMaps and RhythmTypes modules, and a dozen functions nothing called.
 - Everything the camera never showed: the practice lobby behind it (kiosks, seats, cloud panels, crowd
   rows, the photo spot), the LED pixel grid and backdrop hidden behind the back wall, the truss, and

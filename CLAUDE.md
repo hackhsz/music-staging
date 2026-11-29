@@ -165,7 +165,7 @@ scripts/                           hygiene check, git hook setup, the chart gene
 tools/scripts/                     image helpers for UI art
 ```
 
-`src/ReplicatedFirst` holds the loading screen script, which shows a copy of `ReplicatedFirst.Loading` (authored in the place file, so it is up from the first frame). Everything not under `src/` lives in the place file and is edited in Studio. Anything under
+`src/ReplicatedFirst` holds the loading screen script, which shows a copy of `ReplicatedFirst.Loading` (authored in the place file, so it is up from the first frame). Everything not under `src/` lives in the place file and is edited in Studio. Place assets the code loads sit under `ReplicatedStorage.Assets` (Arenas, AnimationPacks, BurstVfx, and UI with UIStyles and FadeGui); content nobody has sorted yet goes in `ServerStorage.Misc`, and retired content in `ServerStorage.Archive`. Anything under
 `src/` is overwritten by Argon, so edit it here, not in Studio.
 
 ## Architecture
@@ -295,7 +295,7 @@ with `DanceHub` set is a hub: the stage is visited from a station rather than be
 delivers them (`World/StreamedModel`). The dance floor works the same way: `Workspace.DanceFloor`
 is authored by `BoardView.authorFloor`, and each player's floor is a copy of it snapped to the board's
 origin, so moving the model never moves where a step is judged.
-The authored screens share one style sheet, `ReplicatedStorage.UIStyles` (in the place file): tag an element
+The authored screens share one style sheet, `ReplicatedStorage.Assets.UI.UIStyles` (in the place file): tag an element
 (`Card`, `Chip`, `Pill`...) for its look, and toggle state by tag, not colour.
 See [docs/UI_STYLE.md](docs/UI_STYLE.md) before changing how anything looks.
 

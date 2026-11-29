@@ -129,7 +129,7 @@ enough that the decor never hides the active tile.**
 
 ## Shared styles
 
-`ReplicatedStorage.UIStyles` is the one place to restyle the authored UI. Every ScreenGui except `Derail` and
+`ReplicatedStorage.Assets.UI.UIStyles` is the one place to restyle the authored UI. Every ScreenGui except `Derail` and
 `Import` has a `StyleLink` named `UIStyles` pointing at its `Design` sheet.
 
 - `Tokens` holds the palette, gradients, corner radii, stroke widths and spacing as attributes. Change a value
@@ -194,7 +194,6 @@ Placeholders still in the authored UI, for the UI artist. Keep the instance name
 - **Run HUD**: `TimingDelta` is not authored yet (the binder warns at startup).
 - **Loadout, Shop, Settings**: their cards and rows still carry hand-made corners and strokes; move them onto
   `UIStyles` tags.
-- **Cleanup**: `StarterGui.Import` (disabled, old menu) and the empty `StarterGui.ScreenGui` look unused.
 - **Check in game**: the transition cover shows a lighter band across the top in the Studio viewport.
 
 ## Type
@@ -224,7 +223,7 @@ The pad block and the on-screen WASD and CLAP keys live in `StarterGui.PadHud`, 
 a cross D-pad bottom left and a big CLAP bottom right). In both, CLAP sits outside `Keys` under the right thumb with
 the ability cards above it. Flip a frame's Visible to preview it; the code picks one from the
 viewport at runtime. Rename nothing inside them: the code binds by name. The game is landscape only
-(`StarterGui.ScreenOrientation` is LandscapeSensor). A backup sits in `ServerStorage.UIBackup_*`.
+(`StarterGui.ScreenOrientation` is LandscapeSensor). A backup sits in `ServerStorage.Archive.UIBackup_*`.
 
 Each layout also carries the placeholders the music drives: `Combo.BeatRing`, `Combo.Sparkle`, a `Wave` of bars in
 the song card, score and life panels, and `EdgeGlow.Fever`, `.Danger` and `.Break`. The code fades and scales

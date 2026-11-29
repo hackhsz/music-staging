@@ -64,6 +64,6 @@ Checked in Edit at desktop, iPhone 14 (844 x 390) and iPhone SE (667 x 375).
 
 **States.** Section tab picked; waiting for a key or button press (6 s timeout); the footer tip changes with the tab (save note, key binding help, or the offset advice). Lesson cards hide while the window is open.
 
-**Art to replace.** Nothing in the window is stretched art any more. The window is a `Panel`, rows are `Card`s, and every button (tabs, RESET TAB, switches, arrows, key buttons, -10 and +10) is a `Pill` from `ReplicatedStorage.UIStyles`. A picked tab or an ON switch gets the `Primary` tag, so restyle `Pill` and `Primary` in the sheet to reskin them all. Slider tracks are 9-slice (`SliceScale` 0.2 for a 10 pt track). Only `TitleTag` and `CloseButton` are images.
+**Art to replace.** Nothing in the window is stretched art any more. The window is a `Panel`, rows are `Card`s, and every button (tabs, RESET TAB, switches, arrows, key buttons, -10 and +10) is a `Pill` from `ReplicatedStorage.Assets.UI.UIStyles`. A picked tab or an ON switch gets the `Primary` tag, so restyle `Pill` and `Primary` in the sheet to reskin them all. Slider tracks are 9-slice (`SliceScale` 0.2 for a 10 pt track). Only `TitleTag` and `CloseButton` are images.
 
 **Still needed.** The requirements doc asks for a first-run calibration prompt; this screen only offers the manual offset and the post-run auto-tune.

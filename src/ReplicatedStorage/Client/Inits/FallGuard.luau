@@ -12,7 +12,7 @@ local TweenService = game:GetService("TweenService")
 local FallGuard = {}
 
 function FallGuard.Start()
-	local fadeTemplate = ReplicatedStorage:WaitForChild("DDS"):WaitForChild("Templates"):WaitForChild("FadeGui")
+	local fadeTemplate = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("UI"):WaitForChild("FadeGui")
 	local spawnLocation = workspace:WaitForChild("SpawnLocation")
 	local player = Players.LocalPlayer
 	local fadeInfo = TweenInfo.new(FADE_SEC, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)

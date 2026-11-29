@@ -17,8 +17,9 @@ VFXController.__index = VFXController
 local CONFETTI_SECONDS = 3
 local CONFETTI_RATE_PER_COLOR = 45
 
--- Authored particle bursts live in ReplicatedStorage.BurstVfx, each a part whose
+-- Authored particle bursts live in ReplicatedStorage.Assets.BurstVfx, each a part whose
 -- emitters carry EmitCount and EmitDelay. Only a few big moments use one.
+local ASSETS_FOLDER = "Assets"
 local BURST_FOLDER = "BurstVfx"
 local BURST_CLEAR = "PartyPop"
 local BURST_FEVER = "LovePop"
@@ -546,7 +547,8 @@ end
 -- Plays an authored burst above the local dancer, or at position, scaled down
 -- on the lower quality tiers like every other burst.
 function VFXController:playBurst(name: string, position: Vector3?)
-	local library = ReplicatedStorage:FindFirstChild(BURST_FOLDER)
+	local assets = ReplicatedStorage:FindFirstChild(ASSETS_FOLDER)
+	local library = if assets ~= nil then assets:FindFirstChild(BURST_FOLDER) else nil
 	local preset = if library ~= nil then library:FindFirstChild(name) else nil
 
 	if preset == nil or not preset:IsA("BasePart") then
