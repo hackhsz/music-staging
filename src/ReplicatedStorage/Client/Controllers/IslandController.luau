@@ -8,7 +8,7 @@ local Client = ReplicatedStorage:WaitForChild("Client")
 local IslandCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("IslandCatalog"))
 local HUDController = require(Client.UI.HUDController)
 local IslandsPanel = require(Client.UI.Screens.IslandsPanel)
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 
 local STATIONS_FOLDER = "Stations"
 local ANCHOR_NAME = "Anchor"
@@ -19,7 +19,7 @@ local HOME_ISLAND = "spawn"
 local STAGE_HINT = "LEAVE THE STAGE FIRST"
 
 type Deps = {
-	remotes: Remotes.Remotes,
+	network: NetworkController.Network,
 	hud: HUDController.HUDController,
 	hub: any,
 	-- Per window key, how to open it; each window's controller fills it first.
@@ -156,7 +156,7 @@ function IslandController._travel(self: IslandController, islandId: string)
 
 	deps.hud.islands:setVisible(false)
 	deps.hud.hints:setHint(TRAVEL_HINT)
-	deps.remotes.TravelToIsland:FireServer({ islandId = islandId })
+	deps.network.Send("TravelToIsland", { islandId = islandId })
 end
 
 return IslandController

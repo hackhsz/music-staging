@@ -7,7 +7,6 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Server = ServerStorage:WaitForChild("Server")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local RemoteContract = require(Shared:WaitForChild("Network"):WaitForChild("RemoteContract"))
 local RhythmSession = require(Shared:WaitForChild("Core"):WaitForChild("RhythmSession"))
 local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
@@ -26,40 +25,18 @@ local ArrivalLedger = require(Shared:WaitForChild("Core"):WaitForChild("ArrivalL
 local SongSchema = require(Shared:WaitForChild("Music"):WaitForChild("SongSchema"))
 
 local Services = Server:WaitForChild("Services")
-local RateLimiter = require(Services:WaitForChild("RateLimiter"))
 local AbilityService = require(Services:WaitForChild("AbilityService"))
 local BackendInit = require(script.Parent:WaitForChild("Backend"))
 local Signals = require(Server.Network.Signals).Server
+local NetworkController = require(Server.Network.NetworkController)
 local CoreInit = require(Server.Inits.Priority.CoreInit)
 
-local remotes = ReplicatedStorage:WaitForChild(RemoteContract.FolderName)
-local songCatalogRemote = remotes:WaitForChild(RemoteContract.Events.SongCatalog.name)
-local startSongRemote = remotes:WaitForChild(RemoteContract.Events.StartSong.name)
-local submitHitRemote = remotes:WaitForChild(RemoteContract.Events.SubmitHit.name)
-local reportArrivalRemote = remotes:WaitForChild(RemoteContract.Events.ReportArrival.name)
-local submitPressRemote = remotes:WaitForChild(RemoteContract.Events.SubmitPress.name)
-local submitReleaseRemote = remotes:WaitForChild(RemoteContract.Events.SubmitRelease.name)
-local submitClapRemote = remotes:WaitForChild(RemoteContract.Events.SubmitClap.name)
-local hitResultRemote = remotes:WaitForChild(RemoteContract.Events.HitResult.name)
-local itemResultRemote = remotes:WaitForChild(RemoteContract.Events.ItemResult.name)
-local rivalResultRemote = remotes:WaitForChild(RemoteContract.Events.RivalResult.name)
-local songCompleteRemote = remotes:WaitForChild(RemoteContract.Events.SongComplete.name)
-local requestRestartRemote = remotes:WaitForChild(RemoteContract.Events.RequestRestart.name)
-local returnToHubRemote = remotes:WaitForChild(RemoteContract.Events.ReturnToHub.name)
-local requestPauseRemote = remotes:WaitForChild(RemoteContract.Events.RequestPause.name)
-local pauseStateRemote = remotes:WaitForChild(RemoteContract.Events.PauseState.name)
-local requestSongRemote = remotes:WaitForChild(RemoteContract.Events.RequestSong.name)
-local setTimingOffsetRemote = remotes:WaitForChild(RemoteContract.Events.SetTimingOffset.name)
-local timingOffsetSyncRemote = remotes:WaitForChild(RemoteContract.Events.TimingOffsetSync.name)
-local abilityStateRemote = remotes:WaitForChild(RemoteContract.Events.AbilityState.name)
-local startTutorialRemote = remotes:WaitForChild(RemoteContract.Events.StartTutorial.name)
-local skipTutorialRemote = remotes:WaitForChild(RemoteContract.Events.SkipTutorial.name)
 
 local sessions = {}
 local timingOffsets = {}
-local rateLimiter = RateLimiter.new()
-local abilityService = AbilityService.new(abilityStateRemote)
+local abilityService = AbilityService.new()
 local COORD_HISTORY_LENGTH = 48
+local RUN_INPUT_EVENTS = { ReportArrival = true, SubmitPress = true, SubmitRelease = true, SubmitClap = true, SubmitHit = true }
 -- Highway charts are the authored charts remapped onto four lanes.
 local HIGHWAY_LAYOUT = "lanes4"
 local HIGHWAY_LANES = BoardLayouts.get(HIGHWAY_LAYOUT).columns
@@ -208,7 +185,7 @@ end
 local function syncTimingOffset(player: Player)
 	local entry = getTimingOffsetState(player)
 
-	timingOffsetSyncRemote:FireClient(player, {
+	NetworkController.SendTo(player, "TimingOffsetSync", {
 		offsetSeconds = entry.offset,
 		calibrated = entry.calibrated,
 	})
@@ -390,7 +367,7 @@ local function finalizeStep(player: Player, state: any, step: any, stepIndex: nu
 		backend.Multiplayer:updateScore(player, state.scoreState.score, state.scoreState.combo, state.hype)
 	end
 
-	hitResultRemote:FireClient(player, {
+	NetworkController.SendTo(player, "HitResult", {
 		stepIndex = stepIndex,
 		step = step,
 		grade = result.grade,
@@ -412,7 +389,7 @@ local function finalizeStep(player: Player, state: any, step: any, stepIndex: nu
 	local rival = if backend ~= nil and backend.Multiplayer ~= nil then backend.Multiplayer:getRivalFor(player) else nil
 
 	if rival ~= nil then
-		rivalResultRemote:FireClient(rival, {
+		NetworkController.SendTo(rival, "RivalResult", {
 			x = step.x,
 			y = step.y,
 			grade = result.grade,
@@ -462,7 +439,7 @@ local function finalizeStep(player: Player, state: any, step: any, stepIndex: nu
 			end
 		end
 
-		songCompleteRemote:FireClient(player, {
+		NetworkController.SendTo(player, "SongComplete", {
 			summary = summary,
 			rewards = rewards,
 			multiplayerStatus = multiplayerStatus,
@@ -1265,7 +1242,7 @@ local function processDueItems(player: Player, state: any, now: number)
 		state.nextItemIndex = index + 1
 
 		if not CoreRules.collectsItem(placement, seenOnTileBy(state, item, beatClock)) then
-			itemResultRemote:FireClient(player, { itemIndex = index, x = item.x, y = item.y, collected = false })
+			NetworkController.SendTo(player, "ItemResult", { itemIndex = index, x = item.x, y = item.y, collected = false })
 			continue
 		end
 
@@ -1281,7 +1258,7 @@ local function processDueItems(player: Player, state: any, now: number)
 			backend.Multiplayer:updateScore(player, state.scoreState.score, state.scoreState.combo, state.hype)
 		end
 
-		itemResultRemote:FireClient(player, {
+		NetworkController.SendTo(player, "ItemResult", {
 			itemIndex = index,
 			x = item.x,
 			y = item.y,
@@ -1434,7 +1411,7 @@ local function sendSongCatalog(player: Player)
 		return
 	end
 
-	songCatalogRemote:FireClient(player, SongCollection.buildCatalogPayload(nil))
+	NetworkController.SendTo(player, "SongCatalog", SongCollection.buildCatalogPayload(nil))
 end
 
 -- A shared start time puts every player in a match on the same beat.
@@ -1527,7 +1504,7 @@ local function startSession(player: Player, songId: string?, sharedStartTime: nu
 		table.insert(started.coordHistory, { x = started.currentCoord.x, y = started.currentCoord.y, at = now })
 	end
 
-	startSongRemote:FireClient(player, {
+	NetworkController.SendTo(player, "StartSong", {
 		songId = map.id,
 		title = map.title,
 		artist = map.artist,
@@ -1620,14 +1597,17 @@ function RhythmService.Start()
 	Signals:On("Player.OnPlayerRemoving", function(player)
 		sessions[player] = nil
 		timingOffsets[player] = nil
-		rateLimiter:clear(player)
 	end)
 
-	requestRestartRemote.OnServerEvent:Connect(function(player)
-		if not rateLimiter:allow(player, "RequestRestart", RemoteContract.Events.RequestRestart.rateLimitPerSecond) then
-			return
-		end
+	Signals:On("Network.OnRejected", function(player: Player, eventName: string)
+		local state = sessions[player]
 
+		if state ~= nil and RUN_INPUT_EVENTS[eventName] then
+			recordSuspicious(state, "malformed_payload")
+		end
+	end)
+
+	NetworkController.On("RequestRestart", function(player: Player)
 		if player.Parent ~= Players then
 			return
 		end
@@ -1645,15 +1625,7 @@ function RhythmService.Start()
 
 	-- Leaving the stage in a hub place. A solo run left mid-song is dropped and pays
 	-- nothing; a match run cannot be left, or the rival would be stranded.
-	returnToHubRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "ReturnToHub", RemoteContract.Events.ReturnToHub.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" then
-			return
-		end
-
+	NetworkController.On("ReturnToHub", function(player: Player)
 		local state = sessions[player]
 		local backend = getBackend()
 
@@ -1678,11 +1650,7 @@ function RhythmService.Start()
 	-- Pause / resume (issue 041): freezes the beat timeline by shifting the session
 	-- start time forward by the paused duration. Server-authoritative; disallowed in
 	-- an active 2-player match.
-	requestPauseRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "RequestPause", RemoteContract.Events.RequestPause.rateLimitPerSecond) then
-			return
-		end
-
+	NetworkController.On("RequestPause", function(player: Player, payload: any)
 		local state = sessions[player]
 
 		if state == nil or state.completed or state.session:isFinished() then
@@ -1696,12 +1664,12 @@ function RhythmService.Start()
 
 			if type(status) == "table" and status.playerCount == 2 then
 				-- No pausing in competitive/co-op play.
-				pauseStateRemote:FireClient(player, { paused = false })
+				NetworkController.SendTo(player, "PauseState", { paused = false })
 				return
 			end
 		end
 
-		local wantPaused = type(payload) == "table" and payload.paused == true
+		local wantPaused = payload.paused == true
 		local now = os.clock()
 
 		if wantPaused and not state.paused then
@@ -1713,18 +1681,10 @@ function RhythmService.Start()
 			state.pauseStartedAt = nil
 		end
 
-		pauseStateRemote:FireClient(player, { paused = state.paused })
+		NetworkController.SendTo(player, "PauseState", { paused = state.paused })
 	end)
 
-	requestSongRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "RequestSong", RemoteContract.Events.RequestSong.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.songId) ~= "string" then
-			return
-		end
-
+	NetworkController.On("RequestSong", function(player: Player, payload: any)
 		if player.Parent ~= Players or SongMapCatalog.getMap(payload.songId) == nil then
 			return
 		end
@@ -1759,12 +1719,8 @@ function RhythmService.Start()
 
 	-- A first-join lesson drill: solo only, never over a run in progress, and only
 	-- the next drill not yet passed (or one already passed).
-	startTutorialRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "StartTutorial", RemoteContract.Events.StartTutorial.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.drill) ~= "number" or player.Parent ~= Players then
+	NetworkController.On("StartTutorial", function(player: Player, payload: any)
+		if player.Parent ~= Players then
 			return
 		end
 
@@ -1782,15 +1738,7 @@ function RhythmService.Start()
 		startSession(player, TutorialChart.drillId(payload.drill))
 	end)
 
-	skipTutorialRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "SkipTutorial", RemoteContract.Events.SkipTutorial.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" then
-			return
-		end
-
+	NetworkController.On("SkipTutorial", function(player: Player)
 		local state = sessions[player]
 
 		if state ~= nil and state.tutorial and not state.completed then
@@ -1804,14 +1752,10 @@ function RhythmService.Start()
 		end
 	end)
 
-	submitHitRemote.OnServerEvent:Connect(function(player, payload)
+	NetworkController.On("SubmitHit", function(player: Player, payload: any)
 		local state = sessions[player]
 
-		if state == nil or type(payload) ~= "table" then
-			return
-		end
-
-		if not rateLimiter:allow(player, "SubmitHit", RemoteContract.Events.SubmitHit.rateLimitPerSecond) then
+		if state == nil then
 			return
 		end
 
@@ -1928,15 +1872,7 @@ function RhythmService.Start()
 	-- the server watches arrives 140-300 ms late, far too coarse to grade against a
 	-- beat. The claim is only trusted when it sits close to this player's running
 	-- delay estimate, which caps what shifting a claim can buy.
-	reportArrivalRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "ReportArrival", RemoteContract.Events.ReportArrival.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" then
-			return
-		end
-
+	NetworkController.On("ReportArrival", function(player: Player, payload: any)
 		local x = tonumber(payload.x)
 		local y = tonumber(payload.y)
 		local claimedSync = tonumber(payload.t)
@@ -2004,15 +1940,7 @@ function RhythmService.Start()
 		end
 	end)
 
-	submitPressRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "SubmitPress", RemoteContract.Events.SubmitPress.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" then
-			return
-		end
-
+	NetworkController.On("SubmitPress", function(player: Player, payload: any)
 		local lane = tonumber(payload.lane)
 		local claimedSync = tonumber(payload.t)
 
@@ -2041,15 +1969,7 @@ function RhythmService.Start()
 		end
 	end)
 
-	submitReleaseRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "SubmitRelease", RemoteContract.Events.SubmitRelease.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" then
-			return
-		end
-
+	NetworkController.On("SubmitRelease", function(player: Player, payload: any)
 		local lane = tonumber(payload.lane)
 		local claimedSync = tonumber(payload.t)
 
@@ -2078,15 +1998,7 @@ function RhythmService.Start()
 		end
 	end)
 
-	submitClapRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "SubmitClap", RemoteContract.Events.SubmitClap.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" then
-			return
-		end
-
+	NetworkController.On("SubmitClap", function(player: Player, payload: any)
 		local claimedSync = tonumber(payload.t)
 
 		if claimedSync == nil or claimedSync ~= claimedSync then
@@ -2115,15 +2027,7 @@ function RhythmService.Start()
 		end
 	end)
 
-	setTimingOffsetRemote.OnServerEvent:Connect(function(player, payload)
-		if type(payload) ~= "table" then
-			return
-		end
-
-		if not rateLimiter:allow(player, "SetTimingOffset", RemoteContract.Events.SetTimingOffset.rateLimitPerSecond) then
-			return
-		end
-
+	NetworkController.On("SetTimingOffset", function(player: Player, payload: any)
 		local offset = tonumber(payload.offsetSeconds)
 
 		if offset == nil or offset ~= offset then

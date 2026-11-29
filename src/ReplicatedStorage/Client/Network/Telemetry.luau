@@ -1,9 +1,9 @@
 --!strict
 local RunService = game:GetService("RunService")
 
-local Telemetry = {}
+local NetworkController = require(script.Parent.NetworkController)
 
-local funnelRemote: RemoteEvent? = nil
+local Telemetry = {}
 
 -- A Studio trace only; what is measured goes through step and FunnelCatalog.
 function Telemetry.track(eventName: string, data: any?)
@@ -18,15 +18,9 @@ function Telemetry.track(eventName: string, data: any?)
 	end
 end
 
--- Main hands over ReportFunnelStep; the server logs the step (FunnelCatalog).
-function Telemetry.bindFunnels(remote: RemoteEvent)
-	funnelRemote = remote
-end
-
+-- The server logs the step (FunnelCatalog).
 function Telemetry.step(funnel: string, step: string)
-	if funnelRemote ~= nil then
-		funnelRemote:FireServer({ funnel = funnel, step = step })
-	end
+	NetworkController.Send("ReportFunnelStep", { funnel = funnel, step = step })
 end
 
 return Telemetry

@@ -3,7 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = ReplicatedStorage:WaitForChild("Client")
 local HUDController = require(Client.UI.HUDController)
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 
 local MAX_ACHIEVEMENT_TOASTS = 2
 local RANK_UP_SOUND = "cheerEnd"
@@ -12,7 +12,7 @@ local TOAST_SOUND = "uiBuy"
 type Popup = (done: () -> ()) -> ()
 
 type Deps = {
-	remotes: Remotes.Remotes,
+	network: NetworkController.Network,
 	hud: HUDController.HUDController,
 	sfx: any,
 }
@@ -35,7 +35,7 @@ function ProgressController.new(deps: Deps): ProgressController
 end
 
 function ProgressController.start(self: ProgressController)
-	self.deps.remotes.SongComplete.OnClientEvent:Connect(function(payload: any)
+	self.deps.network.On("SongComplete", function(payload: any)
 		if type(payload) == "table" and type(payload.summary) == "table" and payload.summary.tutorial ~= true then
 			self.queue = self:_popupsFor(payload.summary)
 		end

@@ -5,17 +5,15 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Server = ServerStorage:WaitForChild("Server")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local RemoteContract = require(Shared:WaitForChild("Network"):WaitForChild("RemoteContract"))
 local AbilityCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("AbilityCatalog"))
-local EmoteCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("EmoteCatalog"))
 local CosmeticsCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
 local SongCollection = require(Shared:WaitForChild("Music"):WaitForChild("SongCollection"))
-local SongMapCatalog = require(Shared:WaitForChild("Music"):WaitForChild("SongMapCatalog"))
 local RankCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("RankCatalog"))
 local DailyChallenges = require(Shared:WaitForChild("Catalogs"):WaitForChild("DailyChallenges"))
 local PlayerSettings = require(Shared:WaitForChild("Configurations"):WaitForChild("PlayerSettings"))
 
 local Signals = require(Server.Network.Signals).Server
+local NetworkController = require(Server.Network.NetworkController)
 local CoreInit = require(Server.Inits.Priority.CoreInit)
 
 local Services = Server:WaitForChild("Services")
@@ -27,7 +25,6 @@ local LeaderboardService = require(Services:WaitForChild("LeaderboardService"))
 local LeagueService = require(Services:WaitForChild("LeagueService"))
 local LeaderstatsService = require(Services:WaitForChild("LeaderstatsService"))
 local MultiplayerService = require(Services:WaitForChild("MultiplayerService"))
-local RateLimiter = require(Services:WaitForChild("RateLimiter"))
 local CosmeticVisualsService = require(Services:WaitForChild("CosmeticVisualsService"))
 local StationService = require(Services:WaitForChild("StationService"))
 local CodeService = require(Services:WaitForChild("CodeService"))
@@ -36,43 +33,6 @@ local FunnelService = require(Services:WaitForChild("FunnelService"))
 local OnboardingService = require(Services:WaitForChild("OnboardingService"))
 local StallService = require(Services:WaitForChild("StallService"))
 
-local remotes = ReplicatedStorage:WaitForChild(RemoteContract.FolderName)
-local claimRewardRemote = remotes:WaitForChild(RemoteContract.Events.ClaimReward.name)
-local claimPassTierRemote = remotes:WaitForChild(RemoteContract.Events.ClaimPassTier.name)
-local equipCosmeticRemote = remotes:WaitForChild(RemoteContract.Events.EquipCosmetic.name)
-local unequipCosmeticRemote = remotes:WaitForChild(RemoteContract.Events.UnequipCosmetic.name)
-local multiplayerStatusRemote = remotes:WaitForChild(RemoteContract.Events.MultiplayerStatus.name)
-local requestModeRemote = remotes:WaitForChild(RemoteContract.Events.RequestMode.name)
-local setPlayModeRemote = remotes:WaitForChild(RemoteContract.Events.SetPlayMode.name)
-local stageSeenRemote = remotes:WaitForChild(RemoteContract.Events.StageSeen.name)
-local requestPartyRemote = remotes:WaitForChild(RemoteContract.Events.RequestParty.name)
-local requestRematchRemote = remotes:WaitForChild(RemoteContract.Events.RequestRematch.name)
-local playEmoteRemote = remotes:WaitForChild(RemoteContract.Events.PlayEmote.name)
-local emoteApprovedRemote = remotes:WaitForChild(RemoteContract.Events.EmoteApproved.name)
-local purchaseCosmeticRemote = remotes:WaitForChild(RemoteContract.Events.PurchaseCosmetic.name)
-local purchaseSongRemote = remotes:WaitForChild(RemoteContract.Events.PurchaseSong.name)
-local purchaseResultRemote = remotes:WaitForChild(RemoteContract.Events.PurchaseResult.name)
-local profileSyncRemote = remotes:WaitForChild(RemoteContract.Events.ProfileSync.name)
-local songCatalogRemote = remotes:WaitForChild(RemoteContract.Events.SongCatalog.name)
-local leaderboardDataRemote = remotes:WaitForChild(RemoteContract.Events.LeaderboardData.name)
-local leagueStateRemote = remotes:WaitForChild(RemoteContract.Events.LeagueState.name)
-local setAbilityLoadoutRemote = remotes:WaitForChild(RemoteContract.Events.SetAbilityLoadout.name)
-local openSongPickerRemote = remotes:WaitForChild(RemoteContract.Events.OpenSongPicker.name)
-local setPlayerSettingRemote = remotes:WaitForChild(RemoteContract.Events.SetPlayerSetting.name)
-local redeemCodeRemote = remotes:WaitForChild(RemoteContract.Events.RedeemCode.name)
-local travelToIslandRemote = remotes:WaitForChild(RemoteContract.Events.TravelToIsland.name)
-local onboardingStateRemote = remotes:WaitForChild(RemoteContract.Events.OnboardingState.name)
-local completeOnboardingStepRemote = remotes:WaitForChild(RemoteContract.Events.CompleteOnboardingStep.name)
-local reportFunnelStepRemote = remotes:WaitForChild(RemoteContract.Events.ReportFunnelStep.name)
-local claimStallRemote = remotes:WaitForChild(RemoteContract.Events.ClaimStall.name)
-local releaseStallRemote = remotes:WaitForChild(RemoteContract.Events.ReleaseStall.name)
-local addListingRemote = remotes:WaitForChild(RemoteContract.Events.AddListing.name)
-local removeListingRemote = remotes:WaitForChild(RemoteContract.Events.RemoveListing.name)
-local buyListingRemote = remotes:WaitForChild(RemoteContract.Events.BuyListing.name)
-local listCreationsRemote = remotes:WaitForChild(RemoteContract.Events.ListCreations.name)
-local creationsListRemote = remotes:WaitForChild(RemoteContract.Events.CreationsList.name)
-local stallStateRemote = remotes:WaitForChild(RemoteContract.Events.StallState.name)
-local stallResultRemote = remotes:WaitForChild(RemoteContract.Events.StallResult.name)
 
 local playerDataService = PlayerDataService.new()
 local rewardService = RewardService.new(playerDataService)
@@ -81,19 +41,16 @@ local inventoryService = InventoryService.new(playerDataService)
 local leaderboardService = LeaderboardService.new()
 local leagueService = LeagueService.new(playerDataService, leaderboardService)
 local leaderstatsService = LeaderstatsService.new(playerDataService)
-local multiplayerService = MultiplayerService.new(multiplayerStatusRemote)
-local rateLimiter = RateLimiter.new()
+local multiplayerService = MultiplayerService.new()
 local cosmeticVisualsService = CosmeticVisualsService.new(playerDataService)
-local stationService = StationService.new(openSongPickerRemote)
+local stationService = StationService.new()
 local podiumService = PodiumService.new()
 local codeService = CodeService.new(playerDataService)
 local funnelService = FunnelService.new(playerDataService)
-local stallService = StallService.new(playerDataService, stallStateRemote, stallResultRemote)
+local stallService = StallService.new(playerDataService)
 local AUTOSAVE_INTERVAL_SECONDS = 60
 local LEADERBOARD_REFRESH_SECONDS = 60
 local leaderboardSnapshot = nil
-
-local STAGE_SEEN_KEYS = { reveal = "stageRevealSeen", notice = "stageNoticeSeen" }
 
 local Backend = {}
 
@@ -101,14 +58,13 @@ local function syncProfileLater(player: Player)
 	Backend.syncProfile(player)
 end
 
-local onboardingService = OnboardingService.new(playerDataService, funnelService, onboardingStateRemote, syncProfileLater)
+local onboardingService = OnboardingService.new(playerDataService, funnelService, syncProfileLater)
 
 Backend.PlayerData = playerDataService
 Backend.Rewards = rewardService
 Backend.Inventory = inventoryService
 Backend.Leaderboards = leaderboardService
 Backend.Multiplayer = multiplayerService
-Backend.RateLimiter = rateLimiter
 Backend.CosmeticVisuals = cosmeticVisualsService
 Backend.Stations = stationService
 Backend.Codes = codeService
@@ -200,14 +156,14 @@ function Backend.syncProfile(player: Player)
 	refreshArena(player)
 
 	if snapshot ~= nil then
-		profileSyncRemote:FireClient(player, snapshot)
+		NetworkController.SendTo(player, "ProfileSync", snapshot)
 	end
 
 	leaderstatsService:refresh(player)
 end
 
 function Backend.sendSongCatalog(player: Player)
-	songCatalogRemote:FireClient(player, SongCollection.buildCatalogPayload(playerDataService:get(player)))
+	NetworkController.SendTo(player, "SongCatalog", SongCollection.buildCatalogPayload(playerDataService:get(player)))
 end
 
 -- Reads league boards, so it yields; callers spawn it.
@@ -215,14 +171,15 @@ local function sendLeague(player: Player)
 	local snapshot = leagueService:snapshot(player)
 
 	if snapshot ~= nil and player.Parent == Players then
-		leagueStateRemote:FireClient(player, snapshot)
+		NetworkController.SendTo(player, "LeagueState", snapshot)
 	end
 end
 
 local function sendLeaderboards(player: Player)
 	if leaderboardSnapshot ~= nil then
-		leaderboardDataRemote:FireClient(
+		NetworkController.SendTo(
 			player,
+			"LeaderboardData",
 			leaderboardService:buildPlayerPayload(leaderboardSnapshot, player, playerDataService:get(player))
 		)
 	end
@@ -352,10 +309,20 @@ end
 
 local BackendInit = {}
 local published = false
+local waiting: { (any) -> () } = {}
 
 -- Nil until Start has wired every service, so a caller never sees a half-built Backend.
 function BackendInit.Get(): any?
 	return if published then Backend else nil
+end
+
+-- Calls back with the Backend once every service is wired, at once if it already is.
+function BackendInit.Observe(callback: (any) -> ())
+	if published then
+		task.spawn(callback, Backend)
+	else
+		table.insert(waiting, callback)
+	end
 end
 
 function BackendInit.Start()
@@ -365,7 +332,6 @@ function BackendInit.Start()
 	Signals:On("Player.Character.OnCharacterAdded", applyCosmeticsToCharacter)
 
 	Signals:On("Player.OnPlayerRemoving", function(player)
-		rateLimiter:clear(player)
 		multiplayerService:clear(player)
 		cosmeticVisualsService:clear(player)
 		stationService:clear(player)
@@ -396,434 +362,10 @@ function BackendInit.Start()
 		playerDataService:saveAll()
 	end)
 
-	claimRewardRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "ClaimReward", RemoteContract.Events.ClaimReward.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.rewardId) ~= "string" then
-			return
-		end
-
-		local ok, reason, reward = rewardService:claimReward(player, payload.rewardId)
-		local profile = playerDataService:get(player)
-
-		purchaseResultRemote:FireClient(player, {
-			ok = ok,
-			kind = "reward",
-			itemId = payload.rewardId,
-			reason = reason,
-			softCurrency = profile ~= nil and profile.softCurrency or 0,
-			reward = reward,
-		})
-
-		if ok then
-			Backend.syncProfile(player)
-		end
-	end)
-
-	claimPassTierRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "ClaimPassTier", RemoteContract.Events.ClaimPassTier.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.tier) ~= "number" or type(payload.row) ~= "string" then
-			return
-		end
-
-		-- NaN and infinity are numbers too, and would break the tier lookup and the reply.
-		if payload.tier ~= payload.tier or math.abs(payload.tier) == math.huge then
-			return
-		end
-
-		local ok, reason, reward = rewardService:claimPassTier(player, math.floor(payload.tier), payload.row)
-		local profile = playerDataService:get(player)
-
-		purchaseResultRemote:FireClient(player, {
-			ok = ok,
-			kind = "pass",
-			itemId = ("%s:%d"):format(payload.row, math.floor(payload.tier)),
-			reason = reason,
-			softCurrency = profile ~= nil and profile.softCurrency or 0,
-			reward = reward,
-		})
-
-		if ok then
-			Backend.syncProfile(player)
-		end
-	end)
-
-	requestModeRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "RequestMode", RemoteContract.Events.RequestMode.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.modeId) ~= "string" then
-			return
-		end
-
-		multiplayerService:setPreferredMode(player, payload.modeId)
-	end)
-
-	setPlayModeRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "SetPlayMode", RemoteContract.Events.SetPlayMode.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.modeId) ~= "string" or not RankCatalog.PlayModes[payload.modeId] then
-			return
-		end
-
-		local profile = playerDataService:get(player)
-
-		if profile == nil or profile.playMode == payload.modeId then
-			return
-		end
-
-		profile.playMode = payload.modeId
-		playerDataService:markDirty(player)
-		Backend.syncProfile(player)
-	end)
-
-	stageSeenRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "StageSeen", RemoteContract.Events.StageSeen.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.what) ~= "string" or type(payload.rank) ~= "number" then
-			return
-		end
-
-		local profile = playerDataService:get(player)
-		local key = STAGE_SEEN_KEYS[payload.what]
-
-		-- Only the stage the player is on can be marked, so a client cannot skip a later reveal.
-		if profile == nil or key == nil or payload.rank ~= RankCatalog.clampRank(profile.rank) then
-			return
-		end
-
-		if (tonumber(profile[key]) or 0) >= payload.rank then
-			return
-		end
-
-		profile[key] = payload.rank
-		playerDataService:markDirty(player)
-		Backend.syncProfile(player)
-	end)
-
-	requestPartyRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "RequestParty", RemoteContract.Events.RequestParty.rateLimitPerSecond) then
-			return
-		end
-
-		local code = type(payload) == "table" and type(payload.code) == "string" and payload.code or nil
-		multiplayerService:requestParty(player, code)
-	end)
-
-	requestRematchRemote.OnServerEvent:Connect(function(player)
-		if not rateLimiter:allow(player, "RequestRematch", RemoteContract.Events.RequestRematch.rateLimitPerSecond) then
-			return
-		end
-
-		multiplayerService:requestRematch(player)
-	end)
-
-	setAbilityLoadoutRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "SetAbilityLoadout", RemoteContract.Events.SetAbilityLoadout.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.abilityIds) ~= "table" then
-			return
-		end
-
-		local profile = playerDataService:get(player)
-
-		if profile == nil then
-			return
-		end
-
-		profile.abilityLoadout = AbilityCatalog.sanitizeLoadout(payload.abilityIds)
-		playerDataService:markDirty(player)
-		Backend.syncProfile(player)
-	end)
-
-	-- A preference only: nothing here changes a grade, so the client applies it at once
-	-- and this just keeps it for next time.
-	setPlayerSettingRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "SetPlayerSetting", RemoteContract.Events.SetPlayerSetting.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.settingId) ~= "string" then
-			return
-		end
-
-		local value = PlayerSettings.sanitize(payload.settingId, payload.value)
-		local profile = playerDataService:get(player)
-
-		if value == nil or profile == nil then
-			return
-		end
-
-		if type(profile.settings) ~= "table" then
-			profile.settings = {}
-		end
-
-		profile.settings[payload.settingId] = value
-		playerDataService:markDirty(player)
-	end)
-
-	equipCosmeticRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "EquipCosmetic", RemoteContract.Events.EquipCosmetic.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.cosmeticId) ~= "string" then
-			return
-		end
-
-		local equipped = inventoryService:equip(player, payload.cosmeticId)
-
-		if equipped then
-			cosmeticVisualsService:applyEquipped(player)
-			Backend.syncProfile(player)
-		end
-	end)
-
-	unequipCosmeticRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "UnequipCosmetic", RemoteContract.Events.UnequipCosmetic.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.category) ~= "string" then
-			return
-		end
-
-		if inventoryService:unequip(player, payload.category) then
-			cosmeticVisualsService:applyEquipped(player)
-			Backend.syncProfile(player)
-		end
-	end)
-
-	purchaseCosmeticRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "PurchaseCosmetic", RemoteContract.Events.PurchaseCosmetic.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.cosmeticId) ~= "string" then
-			return
-		end
-
-		funnelService:shop(player, "purchase_requested")
-
-		local ok, reason = inventoryService:purchase(player, payload.cosmeticId)
-		local profile = playerDataService:get(player)
-
-		purchaseResultRemote:FireClient(player, {
-			ok = ok,
-			kind = "cosmetic",
-			itemId = payload.cosmeticId,
-			reason = reason,
-			softCurrency = profile ~= nil and profile.softCurrency or 0,
-		})
-
-		if ok then
-			funnelService:shop(player, "purchased")
-			playerDataService:save(player)
-			Backend.syncProfile(player)
-		end
-	end)
-
-	purchaseSongRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "PurchaseSong", RemoteContract.Events.PurchaseSong.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.songId) ~= "string" then
-			return
-		end
-
-		funnelService:shop(player, "purchase_requested")
-
-		local profile = playerDataService:get(player)
-		local ok = false
-		local reason
-
-		if profile == nil then
-			reason = "profile_not_loaded"
-		elseif SongMapCatalog.getMap(payload.songId) == nil then
-			reason = "unknown_song"
-		elseif SongCollection.isUnlocked(payload.songId, profile) then
-			reason = "already_unlocked"
-		else
-			local rule = SongCollection.getRule(payload.songId)
-
-			if rule == nil or rule.type ~= "soft_currency" or not SongCollection.UnlockRules.SoftCurrencyUnlock then
-				-- Achievement-gated tracks are never coin-purchasable.
-				reason = "locked_requirement"
-			elseif (profile.softCurrency or 0) < (tonumber(rule.price) or 0) then
-				reason = "insufficient_funds"
-			else
-				profile.softCurrency -= tonumber(rule.price) or 0
-				table.insert(profile.unlockedSongs, payload.songId)
-				playerDataService:markDirty(player)
-				ok = true
-				reason = "purchased"
-			end
-		end
-
-		purchaseResultRemote:FireClient(player, {
-			ok = ok,
-			kind = "song",
-			itemId = payload.songId,
-			reason = reason,
-			softCurrency = profile ~= nil and profile.softCurrency or 0,
-		})
-
-		if ok then
-			funnelService:shop(player, "purchased")
-			playerDataService:save(player)
-			Backend.syncProfile(player)
-			Backend.sendSongCatalog(player)
-		end
-	end)
-
-	playEmoteRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "PlayEmote", RemoteContract.Events.PlayEmote.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.emoteId) ~= "string" then
-			return
-		end
-
-		local emote = EmoteCatalog.getEmote(payload.emoteId)
-
-		-- Catalog emotes are expression-only and available to everyone, so
-		-- validation is existence + player-triggerable + rate limit.
-		if emote == nil or emote.animationId == nil or emote.playerTriggered ~= true then
-			return
-		end
-
-		-- Player characters are client network-owned, so the reliable playback
-		-- path is local: the approved client plays the track on its own
-		-- Animator and Roblox replicates it to the server and all other
-		-- clients automatically.
-		emoteApprovedRemote:FireClient(player, {
-			emoteId = emote.id,
-		})
-	end)
-
-	redeemCodeRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "RedeemCode", RemoteContract.Events.RedeemCode.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.code) ~= "string" then
-			return
-		end
-
-		local ok, reason, coins = codeService:redeem(player, payload.code)
-		local profile = playerDataService:get(player)
-
-		purchaseResultRemote:FireClient(player, {
-			ok = ok,
-			kind = "code",
-			itemId = CodeService.normalize(payload.code),
-			reason = reason,
-			softCurrency = profile ~= nil and profile.softCurrency or 0,
-			reward = if ok then { type = "soft_currency", amount = coins } else nil,
-		})
-
-		if ok then
-			Backend.syncProfile(player)
-		end
-	end)
-
-	claimStallRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "ClaimStall", RemoteContract.Events.ClaimStall.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.stallId) ~= "string" then
-			return
-		end
-
-		stallService:reply(player, stallService:claim(player, payload.stallId))
-	end)
-
-	releaseStallRemote.OnServerEvent:Connect(function(player)
-		if not rateLimiter:allow(player, "ReleaseStall", RemoteContract.Events.ReleaseStall.rateLimitPerSecond) then
-			return
-		end
-
-		stallService:reply(player, stallService:release(player))
-	end)
-
-	addListingRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "AddListing", RemoteContract.Events.AddListing.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.assetId) ~= "number" then
-			return
-		end
-
-		local ok, reason = stallService:addListing(player, payload.assetId)
-
-		stallService:reply(player, ok, reason, payload.assetId)
-	end)
-
-	removeListingRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "RemoveListing", RemoteContract.Events.RemoveListing.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.assetId) ~= "number" then
-			return
-		end
-
-		local ok, reason = stallService:removeListing(player, payload.assetId)
-
-		stallService:reply(player, ok, reason, payload.assetId)
-	end)
-
-	listCreationsRemote.OnServerEvent:Connect(function(player)
-		if not rateLimiter:allow(player, "ListCreations", RemoteContract.Events.ListCreations.rateLimitPerSecond) then
-			return
-		end
-
-		local creations = stallService:creationsOf(player)
-
-		if creations == nil then
-			stallService:reply(player, false, "lookup_failed")
-			return
-		end
-
-		creationsListRemote:FireClient(player, { items = creations })
-	end)
-
-	buyListingRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "BuyListing", RemoteContract.Events.BuyListing.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.assetId) ~= "number" then
-			return
-		end
-
-		local ok, reason = stallService:buy(player, payload.assetId)
-
-		if not ok then
-			stallService:reply(player, ok, reason, payload.assetId)
-		end
-	end)
-
 	purchaseService.onGranted = function(player: Player, itemId: string)
 		local profile = playerDataService:get(player)
 
-		purchaseResultRemote:FireClient(player, {
+		NetworkController.SendTo(player, "PurchaseResult", {
 			ok = true,
 			kind = "robux",
 			itemId = itemId,
@@ -838,52 +380,15 @@ function BackendInit.Start()
 		stallService:onPurchaseFinished(player, assetId, purchased)
 	end)
 
-	travelToIslandRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "TravelToIsland", RemoteContract.Events.TravelToIsland.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.islandId) ~= "string" then
-			return
-		end
-
-		if Backend.isInRun(player) then
-			return
-		end
-
-		stationService:travel(player, payload.islandId)
-	end)
-
 	stationService:start()
-
-	completeOnboardingStepRemote.OnServerEvent:Connect(function(player, payload)
-		if
-			not rateLimiter:allow(player, "CompleteOnboardingStep", RemoteContract.Events.CompleteOnboardingStep.rateLimitPerSecond)
-		then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.step) ~= "string" then
-			return
-		end
-
-		onboardingService:completeStep(player, payload.step)
-	end)
-
-	reportFunnelStepRemote.OnServerEvent:Connect(function(player, payload)
-		if not rateLimiter:allow(player, "ReportFunnelStep", RemoteContract.Events.ReportFunnelStep.rateLimitPerSecond) then
-			return
-		end
-
-		if type(payload) ~= "table" or type(payload.funnel) ~= "string" or type(payload.step) ~= "string" then
-			return
-		end
-
-		funnelService:report(player, payload.funnel, payload.step)
-	end)
 
 	published = true
 
+	for _, callback in waiting do
+		task.spawn(callback, Backend)
+	end
+
+	table.clear(waiting)
 	print("[DanceDanceStep] Backend services started")
 end
 

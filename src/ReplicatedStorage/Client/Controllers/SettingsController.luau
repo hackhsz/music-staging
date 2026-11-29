@@ -7,7 +7,7 @@ local PlayerSettings = require(Shared:WaitForChild("Configurations"):WaitForChil
 local SoundGroups = require(Client.Audio.SoundGroups)
 local InputController = require(Client.Input.InputController)
 local StageLighting = require(Client.World.StageLighting)
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 
 -- A slider sends once the player stops dragging, not on every step of it.
 local SAVE_DELAY_SECONDS = 0.4
@@ -20,7 +20,7 @@ local VOLUME_GROUPS = {
 }
 
 type Deps = {
-	remotes: any,
+	network: NetworkController.Network,
 	hud: any,
 	vfx: any,
 	camera: any,
@@ -61,7 +61,7 @@ function SettingsController.start(self: SettingsController)
 	deps.hud.settings:bindReset(function(section: string)
 		self:resetSection(section)
 	end)
-	Remotes.listen(deps.remotes.ProfileSync, function(payload)
+	deps.network.Observe("ProfileSync", function(payload)
 		-- Only the first sync: later ones would undo a change still on its way.
 		if not self.loaded and type(payload) == "table" and type(payload.settings) == "table" then
 			self.loaded = true
@@ -159,7 +159,7 @@ function SettingsController._save(self: SettingsController, id: string)
 	self.saveTokens[id] = token
 	task.delay(SAVE_DELAY_SECONDS, function()
 		if self.saveTokens[id] == token then
-			self.deps.remotes.SetPlayerSetting:FireServer({ settingId = id, value = self.values[id] })
+			self.deps.network.Send("SetPlayerSetting", { settingId = id, value = self.values[id] })
 		end
 	end)
 end

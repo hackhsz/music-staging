@@ -6,13 +6,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Client = ReplicatedStorage:WaitForChild("Client")
 local ShopCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("ShopCatalog"))
 local HUDController = require(Client.UI.HUDController)
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 
 local PASS_OFFER_ID = "stage-pass"
 local READY = "ready"
 
 type Deps = {
-	remotes: Remotes.Remotes,
+	network: NetworkController.Network,
 	hud: HUDController.HUDController,
 }
 
@@ -47,7 +47,7 @@ end
 
 function StagePassController.start(self: StagePassController)
 	local hud = self.deps.hud
-	local remotes = self.deps.remotes
+	local network = self.deps.network
 
 	hud.menu:bindPass(function()
 		hud.stagePass:setVisible(not hud.stagePass:isVisible())
@@ -67,9 +67,9 @@ function StagePassController.start(self: StagePassController)
 		end
 	end)
 	hud.stagePass:bindClaim(function(tier, row)
-		remotes.ClaimPassTier:FireServer({ tier = tier, row = row })
+		network.Send("ClaimPassTier", { tier = tier, row = row })
 	end)
-	Remotes.listen(remotes.ProfileSync, function(payload)
+	network.Observe("ProfileSync", function(payload)
 		if type(payload) == "table" then
 			hud.stagePass:update(payload.stagePass)
 			hud.menu:setPassReady(hasReadyTier(payload.stagePass))

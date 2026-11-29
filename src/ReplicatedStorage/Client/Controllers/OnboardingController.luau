@@ -7,7 +7,7 @@ local Client = ReplicatedStorage:WaitForChild("Client")
 local CosmeticsCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
 local OnboardingCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("OnboardingCatalog"))
 local TutorialChart = require(Shared:WaitForChild("Music"):WaitForChild("TutorialChart"))
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 local Telemetry = require(Client.Network.Telemetry)
 
 -- Set by the loading screen (ReplicatedFirst) once it has faded out.
@@ -24,7 +24,7 @@ local START_RETRY_SECONDS = 20
 type Phase = "waiting" | "idle" | "drill" | "verdict" | "timing" | "firstSong" | "tip"
 
 type Deps = {
-	remotes: any,
+	network: NetworkController.Network,
 	hud: any,
 	run: any,
 	lobby: any,
@@ -101,10 +101,10 @@ function OnboardingController.start(self: OnboardingController)
 	deps.hud.tutorial:bindTap(function()
 		self:tap()
 	end)
-	Remotes.listen(deps.remotes.OnboardingState, function(payload)
+	deps.network.Observe("OnboardingState", function(payload)
 		self:_onState(payload)
 	end)
-	Remotes.listen(deps.remotes.ProfileSync, function(payload)
+	deps.network.Observe("ProfileSync", function(payload)
 		self.profile = payload
 	end)
 
@@ -207,7 +207,7 @@ function OnboardingController._startDrill(self: OnboardingController, drill: num
 		demo = spec.kind,
 		tries = { total = self.tryTotal, landed = self.tries },
 	})
-	self.deps.remotes.StartTutorial:FireServer({ drill = drill })
+	self.deps.network.Send("StartTutorial", { drill = drill })
 
 	task.delay(START_WAIT_SECONDS, function()
 		if self.phase == "drill" and self.drill == drill and not self.deps.run:hasSession() then
@@ -415,7 +415,7 @@ function OnboardingController._finishTimingCheck(self: OnboardingController)
 	local ms = math.floor(median * 1000 + 0.5)
 
 	deps.calibration:setOffset(median)
-	deps.remotes.CompleteOnboardingStep:FireServer({ step = check.id })
+	deps.network.Send("CompleteOnboardingStep", { step = check.id })
 	self.done[check.id] = true
 	self.phase = "verdict"
 	deps.sfx:play("crowdPop")
@@ -448,7 +448,7 @@ function OnboardingController._offerFirstSong(self: OnboardingController)
 		onAction = function()
 			deps.hud.tutorial:hide()
 			self.phase = "idle"
-			deps.remotes.RequestSong:FireServer({ songId = TutorialChart.FirstSongId })
+			deps.network.Send("RequestSong", { songId = TutorialChart.FirstSongId })
 		end,
 	})
 end
@@ -531,7 +531,7 @@ function OnboardingController._finishTip(self: OnboardingController)
 
 	if tip ~= nil then
 		self.done[tip.id] = true
-		self.deps.remotes.CompleteOnboardingStep:FireServer({ step = tip.id })
+		self.deps.network.Send("CompleteOnboardingStep", { step = tip.id })
 	end
 end
 
@@ -544,13 +544,13 @@ function OnboardingController.skip(self: OnboardingController)
 		self.tutorialDone = true
 		deps.hud.tutorial:hide()
 		deps.hud:setLessonFocus(false)
-		deps.remotes.SkipTutorial:FireServer({})
+		deps.network.Send("SkipTutorial", {})
 		deps.lobby:leaveStage()
 	elseif phase == "timing" then
 		self.phase = "idle"
 		self.done[OnboardingCatalog.TimingCheck.id] = true
 		deps.hud.tutorial:hide()
-		deps.remotes.CompleteOnboardingStep:FireServer({ step = OnboardingCatalog.TimingCheck.id })
+		deps.network.Send("CompleteOnboardingStep", { step = OnboardingCatalog.TimingCheck.id })
 	elseif phase == "firstSong" then
 		self.phase = "idle"
 		deps.hud.tutorial:hide()

@@ -1,15 +1,17 @@
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local ServerStorage = game:GetService("ServerStorage")
 
+local Server = ServerStorage:WaitForChild("Server")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local MultiplayerModes = require(Shared:WaitForChild("Gameplay"):WaitForChild("MultiplayerModes"))
+local NetworkController = require(Server.Network.NetworkController)
 
 local MultiplayerService = {}
 MultiplayerService.__index = MultiplayerService
 
-function MultiplayerService.new(statusRemote: RemoteEvent)
+function MultiplayerService.new()
 	return setmetatable({
-		statusRemote = statusRemote,
 		waitingByMode = {},
 		preferredModeByPlayer = {},
 		matches = {},
@@ -468,7 +470,7 @@ end
 
 function MultiplayerService:broadcastToPlayer(player: Player)
 	if player.Parent == Players then
-		self.statusRemote:FireClient(player, self:buildStatusFor(player))
+		NetworkController.SendTo(player, "MultiplayerStatus", self:buildStatusFor(player))
 	end
 end
 

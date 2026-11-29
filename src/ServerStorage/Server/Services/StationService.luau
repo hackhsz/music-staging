@@ -1,8 +1,11 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
+local Server = ServerStorage:WaitForChild("Server")
 local IslandCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("IslandCatalog"))
+local NetworkController = require(Server.Network.NetworkController)
 
 local HUB_ATTRIBUTE = "DanceHub"
 local STATIONS_FOLDER = "Stations"
@@ -26,16 +29,14 @@ StationService.__index = StationService
 
 export type StationService = typeof(setmetatable(
 	{} :: {
-		openPicker: RemoteEvent,
 		returnPoints: { [Player]: CFrame },
 		lastTravel: { [Player]: number },
 	},
 	StationService
 ))
 
-function StationService.new(openPicker: RemoteEvent): StationService
+function StationService.new(): StationService
 	return setmetatable({
-		openPicker = openPicker,
 		returnPoints = {},
 		lastTravel = {},
 	}, StationService)
@@ -160,7 +161,7 @@ function StationService._addPrompt(self: StationService, station: Instance)
 
 	prompt.Triggered:Connect(function(player: Player)
 		self.returnPoints[player] = returnPoint
-		self.openPicker:FireClient(player, {})
+		NetworkController.SendTo(player, "OpenSongPicker", {})
 	end)
 end
 

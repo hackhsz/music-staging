@@ -8,7 +8,7 @@ local AchievementCatalog = require(Catalogs:WaitForChild("AchievementCatalog"))
 local CosmeticsCatalog = require(Catalogs:WaitForChild("CosmeticsCatalog"))
 local HUDController = require(Client.UI.HUDController)
 local QuestsPanel = require(Client.UI.Screens.QuestsPanel)
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 
 local SECONDS_PER_DAY = 86400
 local RESET_REFRESH_SECONDS = 30
@@ -38,7 +38,7 @@ local STAT_PROGRESS: { [string]: (stats: any) -> number } = {
 }
 
 type Deps = {
-	remotes: Remotes.Remotes,
+	network: NetworkController.Network,
 	hud: HUDController.HUDController,
 }
 
@@ -60,15 +60,15 @@ end
 
 function QuestController.start(self: QuestController)
 	local hud = self.deps.hud
-	local remotes = self.deps.remotes
+	local network = self.deps.network
 
 	hud.menu:bindQuests(function()
 		hud.quests:setVisible(not hud.quests:isVisible())
 	end)
 	hud.quests:bindClaim(function(questId: string)
-		remotes.ClaimReward:FireServer({ rewardId = DAILY_REWARD_PREFIX .. questId })
+		network.Send("ClaimReward", { rewardId = DAILY_REWARD_PREFIX .. questId })
 	end)
-	Remotes.listen(remotes.ProfileSync, function(payload)
+	network.Observe("ProfileSync", function(payload)
 		self:_onProfile(payload)
 	end)
 

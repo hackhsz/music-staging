@@ -11,7 +11,7 @@ local LobbyController = require(Client.Controllers.LobbyController)
 local RunController = require(Client.Controllers.RunController)
 local ShopController = require(Client.Controllers.ShopController)
 local StagesController = require(Client.Controllers.StagesController)
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 local Telemetry = require(Client.Network.Telemetry)
 local HUDController = require(Client.UI.HUDController)
 local InputController = require(script.Parent.InputController)
@@ -48,7 +48,7 @@ local CLOSE_KEYS: { [Enum.KeyCode]: boolean } = {
 }
 
 type Deps = {
-	remotes: Remotes.Remotes,
+	network: NetworkController.Network,
 	hud: HUDController.HUDController,
 	run: RunController.RunController,
 	lobby: LobbyController.LobbyController,
@@ -134,7 +134,7 @@ function HotkeyController._onKey(self: HotkeyController, key: Enum.KeyCode)
 		Telemetry.track("invite_prompt_viewed")
 	elseif key == Enum.KeyCode.E then
 		-- The server validates the emote before approving playback.
-		deps.remotes.PlayEmote:FireServer({ emoteId = STARTER_EMOTE_ID })
+		deps.network.Send("PlayEmote", { emoteId = STARTER_EMOTE_ID })
 		Telemetry.track("emote_requested")
 	elseif key == Enum.KeyCode.P then
 		-- During a run P pauses; on the results screen it toggles photo mode.

@@ -5,12 +5,12 @@ local RunService = game:GetService("RunService")
 local Client = ReplicatedStorage:WaitForChild("Client")
 local AbilityCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("AbilityCatalog"))
 local HUDController = require(Client.UI.HUDController)
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 local Telemetry = require(Client.Network.Telemetry)
 local RunController = require(script.Parent.RunController)
 
 type Deps = {
-	remotes: Remotes.Remotes,
+	network: NetworkController.Network,
 	hud: HUDController.HUDController,
 	run: RunController.RunController,
 	sfx: any,
@@ -58,17 +58,17 @@ function AbilityController.start(self: AbilityController)
 		self:togglePicker()
 	end)
 	hud.abilityPicker:bindChanged(function(loadout)
-		deps.remotes.SetAbilityLoadout:FireServer({ abilityIds = loadout })
+		deps.network.Send("SetAbilityLoadout", { abilityIds = loadout })
 		hud.abilityBar:setLoadout(loadout)
 	end)
 
-	deps.remotes.AbilityState.OnClientEvent:Connect(function(payload)
+	deps.network.On("AbilityState", function(payload)
 		self:_onState(payload)
 	end)
 	RunService.Heartbeat:Connect(function()
 		self:_draw(os.clock())
 	end)
-	Remotes.listen(deps.remotes.ProfileSync, function(payload)
+	deps.network.Observe("ProfileSync", function(payload)
 		if type(payload) == "table" and type(payload.abilityLoadout) == "table" then
 			hud.abilityPicker:setLoadout(payload.abilityLoadout)
 			hud.abilityBar:setLoadout(AbilityCatalog.sanitizeLoadout(payload.abilityLoadout))

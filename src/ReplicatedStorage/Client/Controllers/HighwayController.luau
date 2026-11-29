@@ -11,7 +11,7 @@ local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 local DanceAnimator = require(Client.Dance.DanceAnimator)
 local InputController = require(Client.Input.InputController)
 local StepMover = require(Client.Input.StepMover)
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 local NoteHighway = require(Client.UI.Screens.NoteHighway)
 
 local FACE_AUDIENCE_DELAY_SECONDS = 0.2
@@ -25,7 +25,7 @@ local PRESS_FLASH_SECONDS = 0.2
 local MISS_FLASH_SECONDS = 0.3
 
 type Deps = {
-	remotes: Remotes.Remotes,
+	network: NetworkController.Network,
 	screen: NoteHighway.NoteHighway,
 	boardView: any,
 	input: InputController.InputController,
@@ -283,7 +283,7 @@ function HighwayController.press(self: HighwayController, lane: number)
 	local style = HighwayLanes.get(lane)
 	local tile = laneTile(lane)
 
-	deps.remotes.SubmitPress:FireServer({
+	deps.network.Send("SubmitPress", {
 		lane = lane,
 		t = os.clock() + Workspace:GetServerTimeNow() - os.clock(),
 		s = session:toShared(os.clock(), Workspace:GetServerTimeNow() - os.clock())
@@ -315,7 +315,7 @@ function HighwayController.release(self: HighwayController, lane: number)
 		return
 	end
 
-	deps.remotes.SubmitRelease:FireServer({
+	deps.network.Send("SubmitRelease", {
 		lane = lane,
 		t = os.clock() + Workspace:GetServerTimeNow() - os.clock(),
 		s = session:toShared(os.clock(), Workspace:GetServerTimeNow() - os.clock())

@@ -9,14 +9,14 @@ local EasterEggs = require(Catalogs:WaitForChild("EasterEggs"))
 local SocialRewards = require(Catalogs:WaitForChild("SocialRewards"))
 local CommunityPanel = require(Client.UI.Screens.CommunityPanel)
 local HUDController = require(Client.UI.HUDController)
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 local Telemetry = require(Client.Network.Telemetry)
 
 local GIFT_ITEM_ID = "daily-lightstick-glow"
 local GIFT_REFRESH_SECONDS = 30
 
 type Deps = {
-	remotes: Remotes.Remotes,
+	network: NetworkController.Network,
 	hud: HUDController.HUDController,
 	sfx: any,
 }
@@ -58,18 +58,18 @@ function CommunityController.start(self: CommunityController)
 		end
 	end)
 	community:bindClaim(function(socialId: string)
-		deps.remotes.ClaimReward:FireServer({ rewardId = "social:" .. socialId })
+		deps.network.Send("ClaimReward", { rewardId = "social:" .. socialId })
 		Telemetry.track("social_reward_requested", socialId)
 	end)
 	community:bindGift(function()
 		local item = giftItem()
 
 		if item ~= nil then
-			deps.remotes.ClaimReward:FireServer({ rewardId = item.rewardId })
+			deps.network.Send("ClaimReward", { rewardId = item.rewardId })
 		end
 	end)
 
-	Remotes.listen(deps.remotes.ProfileSync, function(payload)
+	deps.network.Observe("ProfileSync", function(payload)
 		if type(payload) ~= "table" then
 			return
 		end
@@ -78,7 +78,7 @@ function CommunityController.start(self: CommunityController)
 		self.cooldowns = if type(payload.rewardCooldowns) == "table" then payload.rewardCooldowns else {}
 		self:_draw()
 	end)
-	deps.remotes.PurchaseResult.OnClientEvent:Connect(function(payload)
+	deps.network.On("PurchaseResult", function(payload)
 		if type(payload) ~= "table" or payload.kind ~= "reward" then
 			return
 		end

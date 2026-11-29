@@ -6,11 +6,11 @@ local Client = ReplicatedStorage:WaitForChild("Client")
 local CosmeticsCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
 local HUDController = require(Client.UI.HUDController)
 local WardrobePanel = require(Client.UI.Screens.WardrobePanel)
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 local Telemetry = require(Client.Network.Telemetry)
 
 type Deps = {
-	remotes: Remotes.Remotes,
+	network: NetworkController.Network,
 	hud: HUDController.HUDController,
 	-- Opens the shop when the player has nothing to wear yet.
 	openShop: () -> (),
@@ -46,9 +46,9 @@ function WardrobeController.start(self: WardrobeController)
 	end)
 	wardrobe:bindEquip(function(item: WardrobePanel.Item)
 		if item.equipped then
-			deps.remotes.UnequipCosmetic:FireServer({ category = item.category })
+			deps.network.Send("UnequipCosmetic", { category = item.category })
 		else
-			deps.remotes.EquipCosmetic:FireServer({ cosmeticId = item.id })
+			deps.network.Send("EquipCosmetic", { cosmeticId = item.id })
 		end
 
 		Telemetry.track(if item.equipped then "cosmetic_unequip_requested" else "cosmetic_equip_requested", item.id)
@@ -56,7 +56,7 @@ function WardrobeController.start(self: WardrobeController)
 	wardrobe:bindShop(function()
 		deps.openShop()
 	end)
-	Remotes.listen(deps.remotes.ProfileSync, function(payload)
+	deps.network.Observe("ProfileSync", function(payload)
 		self:_onProfile(payload)
 	end)
 end

@@ -3,7 +3,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local PerformanceBudget = require(Shared:WaitForChild("Configurations"):WaitForChild("PerformanceBudget"))
-local RemoteContract = require(Shared:WaitForChild("Network"):WaitForChild("RemoteContract"))
 local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
 local CullingOptimizer = require(Shared:WaitForChild("Utility"):WaitForChild("CullingOptimizer"))
 local Stepper = require(Shared:WaitForChild("Utility"):WaitForChild("Stepper"))
@@ -14,7 +13,7 @@ local Arena = require(World:WaitForChild("Arena"))
 local ArenaSkins = require(World:WaitForChild("ArenaSkins"))
 local StageCue = require(World:WaitForChild("StageCue"))
 local StreamedModel = require(World:WaitForChild("StreamedModel"))
-local Remotes = require(Client:WaitForChild("Network"):WaitForChild("Remotes"))
+local NetworkController = require(Client:WaitForChild("Network"):WaitForChild("NetworkController"))
 
 local IDLE_BEAT_SECONDS = 60 / 72
 local EXTERNAL_BEAT_TIMEOUT_SECONDS = 0.5
@@ -100,35 +99,22 @@ function StageBlockoutRenderer.Start()
 		end
 	end)
 
-	local remotes = ReplicatedStorage:WaitForChild(RemoteContract.FolderName, 10)
-
-	if remotes ~= nil then
-		local leaderboardData = remotes:FindFirstChild(RemoteContract.Events.LeaderboardData.name)
-
-		if leaderboardData ~= nil then
-			Remotes.listen(leaderboardData :: RemoteEvent, arena.updateLeaderboard)
+	NetworkController.Observe("LeaderboardData", arena.updateLeaderboard)
+	NetworkController.On("HitResult", function(payload)
+		if type(payload) ~= "table" then
+			return
 		end
 
-		local hitResult = remotes:FindFirstChild(RemoteContract.Events.HitResult.name)
+		local fever = payload.fever
+		local feverActive = type(fever) == "table" and fever.active == true
+		local mood = if payload.grade == "Miss" then "miss" elseif feverActive then "fever" else "cheer"
 
-		if hitResult ~= nil then
-			(hitResult :: RemoteEvent).OnClientEvent:Connect(function(payload)
-				if type(payload) ~= "table" then
-					return
-				end
+		arena.setMood(mood, payload.combo or 0)
 
-				local fever = payload.fever
-				local feverActive = type(fever) == "table" and fever.active == true
-				local mood = if payload.grade == "Miss" then "miss" elseif feverActive then "fever" else "cheer"
-
-				arena.setMood(mood, payload.combo or 0)
-
-				if type(payload.hype) == "number" then
-					arena.setHype(payload.hype)
-				end
-			end)
+		if type(payload.hype) == "number" then
+			arena.setHype(payload.hype)
 		end
-	end
+	end)
 
 	print(("[DanceDanceStep] Arena ready (%d parts)"):format(arena.partCount))
 end

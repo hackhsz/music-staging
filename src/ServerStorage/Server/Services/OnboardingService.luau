@@ -1,12 +1,15 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
+local Server = ServerStorage:WaitForChild("Server")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared:WaitForChild("Catalogs"):WaitForChild("Economy"))
 local OnboardingCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("OnboardingCatalog"))
 local TutorialChart = require(Shared:WaitForChild("Music"):WaitForChild("TutorialChart"))
+local NetworkController = require(Server.Network.NetworkController)
 
 local STATIONS_FOLDER = "Stations"
 local ANCHOR_NAME = "Anchor"
@@ -26,7 +29,6 @@ export type DrillResult = {
 type Fields = {
 	playerDataService: any,
 	funnels: any,
-	stateRemote: RemoteEvent,
 	syncProfile: (player: Player) -> (),
 }
 
@@ -38,16 +40,10 @@ OnboardingService.__index = OnboardingService
 
 export type OnboardingService = typeof(setmetatable({} :: Fields, OnboardingService))
 
-function OnboardingService.new(
-	playerDataService: any,
-	funnels: any,
-	stateRemote: RemoteEvent,
-	syncProfile: (player: Player) -> ()
-): OnboardingService
+function OnboardingService.new(playerDataService: any, funnels: any, syncProfile: (player: Player) -> ()): OnboardingService
 	return setmetatable({
 		playerDataService = playerDataService,
 		funnels = funnels,
-		stateRemote = stateRemote,
 		syncProfile = syncProfile,
 	} :: Fields, OnboardingService)
 end
@@ -116,7 +112,7 @@ function OnboardingService.push(self: OnboardingService, player: Player)
 		end
 	end
 
-	self.stateRemote:FireClient(player, {
+	NetworkController.SendTo(player, "OnboardingState", {
 		tutorialDone = onboarding.tutorialDone == true or not OnboardingCatalog.Enabled,
 		drillsPassed = tonumber(onboarding.drillsPassed) or 0,
 		done = done,

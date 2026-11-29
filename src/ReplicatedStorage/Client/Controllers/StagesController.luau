@@ -3,12 +3,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = ReplicatedStorage:WaitForChild("Client")
 local HUDController = require(Client.UI.HUDController)
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 
 local STAGE_MODE = "StageChallenge"
 
 type Deps = {
-	remotes: Remotes.Remotes,
+	network: NetworkController.Network,
 	hud: HUDController.HUDController,
 	requestChart: (chartId: string) -> (),
 	closePicker: () -> (),
@@ -37,13 +37,13 @@ function StagesController.start(self: StagesController)
 	local stages = deps.hud.stages
 	local panels = deps.hud.stagePanels
 
-	Remotes.listen(deps.remotes.ProfileSync, function(payload: any)
+	deps.network.Observe("ProfileSync", function(payload: any)
 		if type(payload) == "table" then
 			self:_onSnapshot(payload.stages)
 		end
 	end)
 
-	deps.remotes.SongComplete.OnClientEvent:Connect(function(payload: any)
+	deps.network.On("SongComplete", function(payload: any)
 		if type(payload) == "table" and type(payload.summary) == "table" then
 			self:_onSnapshot(payload.summary.stages)
 		end
@@ -54,7 +54,7 @@ function StagesController.start(self: StagesController)
 			self.revealSeen = math.max(self.revealSeen, rank)
 		end
 
-		deps.remotes.StageSeen:FireServer({ what = what, rank = rank })
+		deps.network.Send("StageSeen", { what = what, rank = rank })
 	end
 
 	local function play(chartId: string?)
@@ -69,7 +69,7 @@ function StagesController.start(self: StagesController)
 		panels:openRoadmap()
 	end)
 	stages:bindMode(function(modeId)
-		deps.remotes.SetPlayMode:FireServer({ modeId = modeId })
+		deps.network.Send("SetPlayMode", { modeId = modeId })
 	end)
 	stages:bindSeen(markSeen)
 	stages:bindLobbyShown(function()

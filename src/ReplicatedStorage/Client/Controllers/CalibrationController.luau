@@ -6,11 +6,11 @@ local Client = ReplicatedStorage:WaitForChild("Client")
 local InputStrategy = require(Shared:WaitForChild("Configurations"):WaitForChild("InputStrategy"))
 local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 local HUDController = require(Client.UI.HUDController)
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 local Telemetry = require(Client.Network.Telemetry)
 
 type Deps = {
-	remotes: Remotes.Remotes,
+	network: NetworkController.Network,
 	hud: HUDController.HUDController,
 	deviceMode: any,
 }
@@ -57,7 +57,7 @@ function CalibrationController.start(self: CalibrationController)
 	deps.hud.menu:bindSettings(function()
 		self:toggleSettings()
 	end)
-	deps.remotes.TimingOffsetSync.OnClientEvent:Connect(function(payload)
+	deps.network.On("TimingOffsetSync", function(payload)
 		self:_onSync(payload)
 	end)
 end
@@ -75,7 +75,7 @@ function CalibrationController.adjust(self: CalibrationController, deltaSeconds:
 	self.offsetSeconds = math.clamp(self.offsetSeconds + deltaSeconds, -InputStrategy.MaxOffsetSeconds, InputStrategy.MaxOffsetSeconds)
 	self.calibrated = true
 	self.deps.hud.settings:updateOffset(self.offsetSeconds)
-	self.deps.remotes.SetTimingOffset:FireServer({
+	self.deps.network.Send("SetTimingOffset", {
 		offsetSeconds = self.offsetSeconds,
 	})
 end
@@ -146,7 +146,7 @@ function CalibrationController._onSync(self: CalibrationController, payload: any
 	local defaultOffset = Timing.getWindows(nil, self.deps.deviceMode.id).deviceDefaultOffsetSeconds
 
 	if defaultOffset ~= 0 then
-		self.deps.remotes.SetTimingOffset:FireServer({
+		self.deps.network.Send("SetTimingOffset", {
 			offsetSeconds = defaultOffset,
 			deviceDefault = true,
 		})

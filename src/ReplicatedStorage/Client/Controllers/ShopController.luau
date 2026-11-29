@@ -8,7 +8,7 @@ local Client = ReplicatedStorage:WaitForChild("Client")
 local CosmeticsCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
 local ShopCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("ShopCatalog"))
 local HUDController = require(Client.UI.HUDController)
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 local Telemetry = require(Client.Network.Telemetry)
 
 local COMING_SOON_HINT = "COMING SOON - ROBUX SALES OPEN AT LAUNCH"
@@ -33,7 +33,7 @@ local PURCHASE_HINTS = {
 }
 
 type Deps = {
-	remotes: Remotes.Remotes,
+	network: NetworkController.Network,
 	hud: HUDController.HUDController,
 	sfx: any,
 	openPass: () -> (),
@@ -74,10 +74,10 @@ function ShopController.start(self: ShopController)
 	deps.hud.shop:bindItemActivated(function(entry)
 		self:_onItemActivated(entry)
 	end)
-	Remotes.listen(deps.remotes.ProfileSync, function(payload)
+	deps.network.Observe("ProfileSync", function(payload)
 		self:_onProfileSync(payload)
 	end)
-	deps.remotes.PurchaseResult.OnClientEvent:Connect(function(payload)
+	deps.network.On("PurchaseResult", function(payload)
 		self:_onPurchaseResult(payload)
 	end)
 end
@@ -326,7 +326,7 @@ function ShopController._onItemActivated(self: ShopController, entry: any)
 	local deps = self.deps
 
 	if entry.kind == "song" then
-		deps.remotes.PurchaseSong:FireServer({ songId = entry.id })
+		deps.network.Send("PurchaseSong", { songId = entry.id })
 		Telemetry.track("song_purchase_requested", entry.id)
 		return
 	end
@@ -337,7 +337,7 @@ function ShopController._onItemActivated(self: ShopController, entry: any)
 	end
 
 	if entry.kind == "set_road" and entry.robux == 0 then
-		deps.remotes.ClaimReward:FireServer({ rewardId = ShopCatalog.SetRoad.freeRewardId })
+		deps.network.Send("ClaimReward", { rewardId = ShopCatalog.SetRoad.freeRewardId })
 		return
 	end
 
@@ -352,11 +352,11 @@ function ShopController._onItemActivated(self: ShopController, entry: any)
 
 	if entry.owned then
 		-- Equip goes through the existing server-validated remote.
-		deps.remotes.EquipCosmetic:FireServer({ cosmeticId = entry.id })
+		deps.network.Send("EquipCosmetic", { cosmeticId = entry.id })
 		deps.hud.hints:setHint("EQUIPPING " .. (entry.displayName or ""))
 		Telemetry.track("cosmetic_equip_requested", entry.id)
 	else
-		deps.remotes.PurchaseCosmetic:FireServer({ cosmeticId = entry.id })
+		deps.network.Send("PurchaseCosmetic", { cosmeticId = entry.id })
 		Telemetry.track("cosmetic_purchase_requested", entry.id)
 	end
 end

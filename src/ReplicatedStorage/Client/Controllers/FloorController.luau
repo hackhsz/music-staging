@@ -5,13 +5,13 @@ local Client = ReplicatedStorage:WaitForChild("Client")
 local Board = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Floor"):WaitForChild("Board"))
 local BoardView = require(Client.Floor.BoardView)
 local StepMover = require(Client.Input.StepMover)
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 local RivalPortrait = require(Client.UI.Screens.RivalPortrait)
 
 local RIVAL_FOLDER_NAME = "DanceDanceStepRivalBoard"
 
 type Deps = {
-	remotes: Remotes.Remotes,
+	network: NetworkController.Network,
 	boardView: any,
 	stepMover: StepMover.StepMover,
 	camera: any,
@@ -43,7 +43,7 @@ function FloorController.new(deps: Deps): FloorController
 end
 
 function FloorController.start(self: FloorController)
-	self.deps.remotes.RivalResult.OnClientEvent:Connect(function(payload)
+	self.deps.network.On("RivalResult", function(payload)
 		self:_onRivalResult(payload)
 	end)
 end

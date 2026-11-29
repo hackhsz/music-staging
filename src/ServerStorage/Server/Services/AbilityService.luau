@@ -1,6 +1,8 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
+local Server = ServerStorage:WaitForChild("Server")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Abilities = require(Shared:WaitForChild("Gameplay"):WaitForChild("Abilities"))
 local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
@@ -10,6 +12,7 @@ local FeverSystem = require(Shared:WaitForChild("Gameplay"):WaitForChild("FeverS
 local LifeGauge = require(Shared:WaitForChild("Gameplay"):WaitForChild("LifeGauge"))
 local Scoring = require(Shared:WaitForChild("Core"):WaitForChild("Scoring"))
 local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
+local NetworkController = require(Server.Network.NetworkController)
 
 -- How often a run with nothing on the floor looks for a charged ability to put there.
 local PICKUP_LOOK_SECONDS = 0.25
@@ -21,9 +24,7 @@ local PICKUP_LINGER_BEATS = 0.5
 -- The meters a verdict or an instant ability changed, taken before the change.
 export type Before = { combo: number, score: number, hype: number, life: number }
 
-type Fields = {
-	stateRemote: RemoteEvent,
-}
+type Fields = {}
 
 -- Runs a player's abilities inside RhythmService's session state: the server
 -- alone decides when one may fire and what it does to a verdict.
@@ -32,8 +33,8 @@ AbilityService.__index = AbilityService
 
 export type AbilityService = typeof(setmetatable({} :: Fields, AbilityService))
 
-function AbilityService.new(stateRemote: RemoteEvent): AbilityService
-	local fields: Fields = { stateRemote = stateRemote }
+function AbilityService.new(): AbilityService
+	local fields: Fields = {}
 
 	return setmetatable(fields, AbilityService)
 end
@@ -75,7 +76,7 @@ function AbilityService.push(self: AbilityService, player: Player, state: any, n
 		end
 	end
 
-	self.stateRemote:FireClient(player, payload)
+	NetworkController.SendTo(player, "AbilityState", payload)
 end
 
 -- The verdict an ability turns it into, before anything is scored.

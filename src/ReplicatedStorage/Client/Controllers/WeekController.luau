@@ -11,7 +11,7 @@ local LeagueCatalog = require(Catalogs:WaitForChild("LeagueCatalog"))
 local ShopCatalog = require(Catalogs:WaitForChild("ShopCatalog"))
 local WeekCatalog = require(Catalogs:WaitForChild("WeekCatalog"))
 local HUDController = require(Client.UI.HUDController)
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 local WeekPanel = require(Client.UI.Screens.WeekPanel)
 
 local COIN_ICON = "rbxassetid://90381087302472"
@@ -29,7 +29,7 @@ local MONTHS = { "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", 
 local WEEKDAYS = { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" }
 
 type Deps = {
-	remotes: Remotes.Remotes,
+	network: NetworkController.Network,
 	hud: HUDController.HUDController,
 	openShop: () -> (),
 	openPass: () -> (),
@@ -352,7 +352,7 @@ function WeekController.start(self: WeekController)
 		end
 	end)
 
-	Remotes.listen(deps.remotes.ProfileSync, function(payload: any)
+	deps.network.Observe("ProfileSync", function(payload: any)
 		if type(payload) ~= "table" then
 			return
 		end
@@ -381,7 +381,7 @@ function WeekController.start(self: WeekController)
 			week:drawPass(pass)
 		end
 	end)
-	Remotes.listen(deps.remotes.LeagueState, function(payload: any)
+	deps.network.Observe("LeagueState", function(payload: any)
 		if type(payload) == "table" and type(payload.rows) == "table" then
 			week:drawLeague(league(payload))
 		end

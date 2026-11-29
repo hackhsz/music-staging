@@ -15,7 +15,7 @@ local Scoring = require(Shared:WaitForChild("Core"):WaitForChild("Scoring"))
 local SongSchema = require(Shared:WaitForChild("Music"):WaitForChild("SongSchema"))
 local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 local StepMover = require(Client.Input.StepMover)
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 local Telemetry = require(Client.Network.Telemetry)
 local StageCue = require(Client.World.StageCue)
 local HUDController = require(Client.UI.HUDController)
@@ -110,7 +110,7 @@ local LAYOUT_HINTS: { [string]: { [string]: string } } = {
 }
 
 type Deps = {
-	remotes: Remotes.Remotes,
+	network: NetworkController.Network,
 	hud: HUDController.HUDController,
 	boardView: any,
 	stepMover: StepMover.StepMover,
@@ -289,7 +289,7 @@ end
 
 function RunController.start(self: RunController)
 	local deps = self.deps
-	local remotes = deps.remotes
+	local network = deps.network
 
 	-- The mover knows exactly when a step finished; the server only sees the
 	-- replicated position, which lands 140-300 ms later. Report the landing on
@@ -313,7 +313,7 @@ function RunController.start(self: RunController)
 
 		local session = self.session
 		local toServer = Workspace:GetServerTimeNow() - os.clock()
-		remotes.ReportArrival:FireServer({
+		network.Send("ReportArrival", {
 			x = coord.x,
 			y = coord.y,
 			t = landedAt + toServer,
@@ -336,30 +336,25 @@ function RunController.start(self: RunController)
 		self:requestReplay()
 	end)
 
-	remotes.StartSong.OnClientEvent:Connect(function(payload)
+	network.On("StartSong", function(payload)
 		self:_onStartSong(payload)
 	end)
-	remotes.HitResult.OnClientEvent:Connect(function(payload)
+	network.On("HitResult", function(payload)
 		self:_onHitResult(payload)
 	end)
-
-	local itemResult: RemoteEvent? = (remotes :: any).ItemResult
-
-	if itemResult ~= nil then
-		itemResult.OnClientEvent:Connect(function(payload)
-			self:_onItemResult(payload)
-		end)
-	end
-	remotes.SongComplete.OnClientEvent:Connect(function(payload)
+	network.On("ItemResult", function(payload)
+		self:_onItemResult(payload)
+	end)
+	network.On("SongComplete", function(payload)
 		self:_onSongComplete(payload)
 	end)
-	remotes.PauseState.OnClientEvent:Connect(function(payload)
+	network.On("PauseState", function(payload)
 		self:_onPauseState(payload)
 	end)
-	remotes.MultiplayerStatus.OnClientEvent:Connect(function(payload)
+	network.On("MultiplayerStatus", function(payload)
 		self:_onMultiplayerStatus(payload)
 	end)
-	remotes.EmoteApproved.OnClientEvent:Connect(function(payload)
+	network.On("EmoteApproved", function(payload)
 		if type(payload) == "table" and type(payload.emoteId) == "string" then
 			-- Playing on the local Animator replicates the dance to everyone.
 			deps.avatar:playLocalEmote(payload.emoteId)
@@ -416,14 +411,10 @@ function RunController.clap(self: RunController)
 	local deps = self.deps
 	local now = os.clock()
 	local toServer = Workspace:GetServerTimeNow() - now
-	local submitClap: RemoteEvent? = (deps.remotes :: any).SubmitClap
-
-	if submitClap ~= nil then
-		submitClap:FireServer({
-			t = now + toServer,
-			s = session:toShared(now, toServer) - (now + toServer),
-		})
-	end
+	deps.network.Send("SubmitClap", {
+		t = now + toServer,
+		s = session:toShared(now, toServer) - (now + toServer),
+	})
 
 	table.insert(self.clapPresses, {
 		at = session:getElapsed(now) - deps.calibration:getOffsetSeconds(),
@@ -441,7 +432,7 @@ end
 
 function RunController.togglePause(self: RunController)
 	if self:isRunning() then
-		self.deps.remotes.RequestPause:FireServer({ paused = not self.paused })
+		self.deps.network.Send("RequestPause", { paused = not self.paused })
 	end
 end
 
@@ -455,7 +446,7 @@ function RunController.requestReplay(self: RunController)
 	self.deps.hud.hints:setHint("RESTARTING...")
 	self.deps.hud:hideResults()
 	Telemetry.track("replay_requested")
-	self.deps.remotes.RequestRestart:FireServer()
+	self.deps.network.Send("RequestRestart")
 end
 
 -- Back to a clean slate with no run in progress.
@@ -522,7 +513,7 @@ function RunController._submitHit(self: RunController)
 		return
 	end
 
-	-- Set the guard synchronously before FireServer so re-entrant events in the
+	-- Set the guard synchronously before Send so re-entrant events in the
 	-- same frame cannot race a second submission through.
 	self.pendingStepIndex = session.nextStepIndex
 
@@ -534,7 +525,7 @@ function RunController._submitHit(self: RunController)
 		self.holdSubmitElapsed = session:getElapsed(os.clock())
 	end
 
-	self.deps.remotes.SubmitHit:FireServer({
+	self.deps.network.Send("SubmitHit", {
 		stepIndex = self.pendingStepIndex,
 		clientHitTime = os.clock(),
 	})

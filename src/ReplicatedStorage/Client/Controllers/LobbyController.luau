@@ -7,7 +7,7 @@ local MultiplayerModes = require(Shared:WaitForChild("Gameplay"):WaitForChild("M
 local SongMapCatalog = require(Shared:WaitForChild("Music"):WaitForChild("SongMapCatalog"))
 local HUDController = require(Client.UI.HUDController)
 local UiKit = require(Client.UI.UiKit)
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 local Telemetry = require(Client.Network.Telemetry)
 local HubController = require(script.Parent.HubController)
 local RunController = require(script.Parent.RunController)
@@ -23,7 +23,7 @@ local ISLAND_HINT = "WALK UP TO A DANCE PAD TO PICK A SONG"
 local PREVIEW_DELAY_SECONDS = 0.35
 
 type Deps = {
-	remotes: Remotes.Remotes,
+	network: NetworkController.Network,
 	hud: HUDController.HUDController,
 	run: RunController.RunController,
 	shop: ShopController.ShopController,
@@ -102,16 +102,16 @@ function LobbyController.start(self: LobbyController)
 		self:toggleSongSelect()
 	end)
 
-	deps.remotes.SongCatalog.OnClientEvent:Connect(function(payload)
+	deps.network.On("SongCatalog", function(payload)
 		self:_onCatalog(payload)
 	end)
-	deps.remotes.OpenSongPicker.OnClientEvent:Connect(function()
+	deps.network.On("OpenSongPicker", function()
 		if not deps.run:isRunning() then
 			deps.hud:hideResults()
 			self:_showSongSelect()
 		end
 	end)
-	deps.remotes.MultiplayerStatus.OnClientEvent:Connect(function(payload)
+	deps.network.On("MultiplayerStatus", function(payload)
 		if type(payload) == "table" and type(payload.modeId) == "string" then
 			self.currentModeId = payload.modeId
 			self.playerCount = tonumber(payload.playerCount) or 1
@@ -158,7 +158,7 @@ function LobbyController.requestSongByIndex(self: LobbyController, index: number
 	deps.hud:launchSongSelect()
 	deps.hud:hideResults()
 	Telemetry.track("song_selected", song.id)
-	deps.remotes.RequestSong:FireServer({ songId = song.id })
+	deps.network.Send("RequestSong", { songId = song.id })
 end
 
 -- Starts a chart straight from the lobby, as picking it in the song picker would.
@@ -210,7 +210,7 @@ function LobbyController.requestNextMode(self: LobbyController)
 	local mode = MultiplayerModes.getMode(self.currentModeId)
 
 	self.deps.hud.hints:setHint(("MODE: %s"):format(mode.label))
-	self.deps.remotes.RequestMode:FireServer({ modeId = self.currentModeId })
+	self.deps.network.Send("RequestMode", { modeId = self.currentModeId })
 end
 
 -- The picker closes to the lobby and opens again from it; never during a run.
@@ -275,12 +275,12 @@ end
 
 function LobbyController.requestRematch(self: LobbyController)
 	-- Only acts server-side at a multiplayer results screen.
-	self.deps.remotes.RequestRematch:FireServer()
+	self.deps.network.Send("RequestRematch")
 end
 
 function LobbyController.requestParty(self: LobbyController)
 	-- Hosts a private party; the code shows in the multiplayer panel.
-	self.deps.remotes.RequestParty:FireServer({})
+	self.deps.network.Send("RequestParty", {})
 end
 
 function LobbyController._previewSong(self: LobbyController, index: number)

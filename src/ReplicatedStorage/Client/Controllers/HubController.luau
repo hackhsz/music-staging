@@ -16,7 +16,7 @@ local ARRIVAL_TIMEOUT_SECONDS = 2
 local SETTLE_SECONDS = 0.15
 
 type Deps = {
-	remotes: any,
+	network: any,
 	stepMover: any,
 	camera: any,
 	transition: any?,
@@ -81,7 +81,7 @@ function HubController.leaveStage(self: HubController)
 	end
 
 	self:_setStage(false)
-	self.deps.remotes.ReturnToHub:FireServer({})
+	self.deps.network.Send("ReturnToHub", {})
 end
 
 local function rootPosition(): Vector3?

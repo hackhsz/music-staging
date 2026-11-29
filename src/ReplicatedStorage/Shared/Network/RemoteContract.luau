@@ -1,3 +1,8 @@
+--!strict
+-- Every RemoteEvent, its direction and payload. A client_to_server payload maps each
+-- key to its type, and the server's NetworkController drops a payload that does not
+-- match before any handler sees it: "number" is a finite number, a trailing "?" makes
+-- a key optional, and "any" takes whatever is sent. Keys not listed are ignored.
 local RemoteContract = {}
 
 RemoteContract.FolderName = "Remotes"
@@ -41,11 +46,11 @@ RemoteContract.Events = {
 		name = "ReportArrival",
 		direction = "client_to_server",
 		payload = {
-			"x",
-			"y",
-			"t",
-			"p",
-			"s",
+			x = "number",
+			y = "number",
+			t = "number",
+			p = "number?",
+			s = "number?",
 		},
 		rateLimitPerSecond = 20,
 	},
@@ -55,9 +60,9 @@ RemoteContract.Events = {
 		name = "SubmitPress",
 		direction = "client_to_server",
 		payload = {
-			"lane",
-			"t",
-			"s",
+			lane = "number",
+			t = "number",
+			s = "number?",
 		},
 		rateLimitPerSecond = 30,
 	},
@@ -66,9 +71,9 @@ RemoteContract.Events = {
 		name = "SubmitRelease",
 		direction = "client_to_server",
 		payload = {
-			"lane",
-			"t",
-			"s",
+			lane = "number",
+			t = "number",
+			s = "number?",
 		},
 		rateLimitPerSecond = 30,
 	},
@@ -77,8 +82,8 @@ RemoteContract.Events = {
 		name = "SubmitClap",
 		direction = "client_to_server",
 		payload = {
-			"t",
-			"s",
+			t = "number",
+			s = "number?",
 		},
 		rateLimitPerSecond = 12,
 	},
@@ -86,8 +91,8 @@ RemoteContract.Events = {
 		name = "SubmitHit",
 		direction = "client_to_server",
 		payload = {
-			"stepIndex",
-			"clientHitTime",
+			stepIndex = "number",
+			clientHitTime = "number?",
 		},
 		rateLimitPerSecond = 12,
 	},
@@ -137,7 +142,7 @@ RemoteContract.Events = {
 		name = "SetAbilityLoadout",
 		direction = "client_to_server",
 		payload = {
-			"abilityIds",
+			abilityIds = "table",
 		},
 		rateLimitPerSecond = 2,
 	},
@@ -162,8 +167,8 @@ RemoteContract.Events = {
 		name = "SetTimingOffset",
 		direction = "client_to_server",
 		payload = {
-			"offsetSeconds",
-			"deviceDefault",
+			offsetSeconds = "number",
+			deviceDefault = "boolean?",
 		},
 		rateLimitPerSecond = 8,
 	},
@@ -172,8 +177,8 @@ RemoteContract.Events = {
 		name = "SetPlayerSetting",
 		direction = "client_to_server",
 		payload = {
-			"settingId",
-			"value",
+			settingId = "string",
+			value = "any",
 		},
 		rateLimitPerSecond = 10,
 	},
@@ -212,7 +217,7 @@ RemoteContract.Events = {
 		name = "RequestMode",
 		direction = "client_to_server",
 		payload = {
-			"modeId",
+			modeId = "string",
 		},
 		rateLimitPerSecond = 2,
 	},
@@ -220,7 +225,7 @@ RemoteContract.Events = {
 		name = "SetPlayMode",
 		direction = "client_to_server",
 		payload = {
-			"modeId",
+			modeId = "string",
 		},
 		rateLimitPerSecond = 2,
 	},
@@ -228,8 +233,8 @@ RemoteContract.Events = {
 		name = "StageSeen",
 		direction = "client_to_server",
 		payload = {
-			"what",
-			"rank",
+			what = "string",
+			rank = "number",
 		},
 		rateLimitPerSecond = 2,
 	},
@@ -237,7 +242,7 @@ RemoteContract.Events = {
 		name = "RequestParty",
 		direction = "client_to_server",
 		payload = {
-			"code",
+			code = "string?",
 		},
 		rateLimitPerSecond = 2,
 	},
@@ -270,7 +275,7 @@ RemoteContract.Events = {
 		name = "RequestPause",
 		direction = "client_to_server",
 		payload = {
-			"paused",
+			paused = "boolean?",
 		},
 		rateLimitPerSecond = 4,
 	},
@@ -285,7 +290,7 @@ RemoteContract.Events = {
 		name = "RequestSong",
 		direction = "client_to_server",
 		payload = {
-			"songId",
+			songId = "string",
 		},
 		rateLimitPerSecond = 2,
 	},
@@ -293,7 +298,7 @@ RemoteContract.Events = {
 		name = "EquipCosmetic",
 		direction = "client_to_server",
 		payload = {
-			"cosmeticId",
+			cosmeticId = "string",
 		},
 		rateLimitPerSecond = 2,
 	},
@@ -301,7 +306,7 @@ RemoteContract.Events = {
 		name = "UnequipCosmetic",
 		direction = "client_to_server",
 		payload = {
-			"category",
+			category = "string",
 		},
 		rateLimitPerSecond = 2,
 	},
@@ -309,7 +314,7 @@ RemoteContract.Events = {
 		name = "PurchaseCosmetic",
 		direction = "client_to_server",
 		payload = {
-			"cosmeticId",
+			cosmeticId = "string",
 		},
 		rateLimitPerSecond = 2,
 	},
@@ -317,7 +322,7 @@ RemoteContract.Events = {
 		name = "PurchaseSong",
 		direction = "client_to_server",
 		payload = {
-			"songId",
+			songId = "string",
 		},
 		rateLimitPerSecond = 2,
 	},
@@ -358,8 +363,8 @@ RemoteContract.Events = {
 		name = "ClaimPassTier",
 		direction = "client_to_server",
 		payload = {
-			"tier",
-			"row",
+			tier = "number",
+			row = "string",
 		},
 		rateLimitPerSecond = 3,
 	},
@@ -367,7 +372,7 @@ RemoteContract.Events = {
 		name = "ClaimReward",
 		direction = "client_to_server",
 		payload = {
-			"rewardId",
+			rewardId = "string",
 		},
 		rateLimitPerSecond = 2,
 	},
@@ -375,7 +380,7 @@ RemoteContract.Events = {
 		name = "RedeemCode",
 		direction = "client_to_server",
 		payload = {
-			"code",
+			code = "string",
 		},
 		rateLimitPerSecond = 1,
 	},
@@ -383,7 +388,7 @@ RemoteContract.Events = {
 		name = "ClaimStall",
 		direction = "client_to_server",
 		payload = {
-			"stallId",
+			stallId = "string",
 		},
 		rateLimitPerSecond = 1,
 	},
@@ -397,7 +402,7 @@ RemoteContract.Events = {
 		name = "AddListing",
 		direction = "client_to_server",
 		payload = {
-			"assetId",
+			assetId = "number",
 		},
 		rateLimitPerSecond = 1,
 	},
@@ -405,7 +410,7 @@ RemoteContract.Events = {
 		name = "RemoveListing",
 		direction = "client_to_server",
 		payload = {
-			"assetId",
+			assetId = "number",
 		},
 		rateLimitPerSecond = 2,
 	},
@@ -413,7 +418,7 @@ RemoteContract.Events = {
 		name = "BuyListing",
 		direction = "client_to_server",
 		payload = {
-			"assetId",
+			assetId = "number",
 		},
 		rateLimitPerSecond = 1,
 	},
@@ -452,7 +457,7 @@ RemoteContract.Events = {
 		name = "TravelToIsland",
 		direction = "client_to_server",
 		payload = {
-			"islandId",
+			islandId = "string",
 		},
 		rateLimitPerSecond = 1,
 	},
@@ -460,7 +465,7 @@ RemoteContract.Events = {
 		name = "PlayEmote",
 		direction = "client_to_server",
 		payload = {
-			"emoteId",
+			emoteId = "string",
 		},
 		rateLimitPerSecond = 2,
 	},
@@ -512,7 +517,7 @@ RemoteContract.Events = {
 		name = "StartTutorial",
 		direction = "client_to_server",
 		payload = {
-			"drill",
+			drill = "number",
 		},
 		rateLimitPerSecond = 1,
 	},
@@ -527,7 +532,7 @@ RemoteContract.Events = {
 		name = "CompleteOnboardingStep",
 		direction = "client_to_server",
 		payload = {
-			"step",
+			step = "string",
 		},
 		rateLimitPerSecond = 2,
 	},
@@ -536,11 +541,54 @@ RemoteContract.Events = {
 		name = "ReportFunnelStep",
 		direction = "client_to_server",
 		payload = {
-			"funnel",
-			"step",
+			funnel = "string",
+			step = "string",
 		},
 		rateLimitPerSecond = 4,
 	},
 }
+
+local function matches(value: any, kind: string): boolean
+	if kind == "any" then
+		return true
+	elseif kind == "number" then
+		return type(value) == "number" and value == value and math.abs(value) ~= math.huge
+	end
+
+	return type(value) == kind
+end
+
+-- A missing payload counts as an empty one, so an ask with no keys may be sent bare.
+function RemoteContract.validate(eventName: string, payload: any): (boolean, string?)
+	local event = (RemoteContract.Events :: any)[eventName]
+
+	if event == nil or event.direction ~= "client_to_server" then
+		return false, "unknown_event"
+	end
+
+	local fields: { [string]: string } = event.payload
+
+	if payload == nil then
+		payload = {}
+	elseif type(payload) ~= "table" then
+		return false, "not_a_table"
+	end
+
+	for key, spec in fields do
+		local optional = string.sub(spec, -1) == "?"
+		local kind = if optional then string.sub(spec, 1, -2) else spec
+		local value = payload[key]
+
+		if value == nil then
+			if not optional and kind ~= "any" then
+				return false, `missing_{key}`
+			end
+		elseif not matches(value, kind) then
+			return false, `bad_{key}`
+		end
+	end
+
+	return true, nil
+end
 
 return RemoteContract

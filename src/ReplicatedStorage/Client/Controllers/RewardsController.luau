@@ -8,7 +8,7 @@ local CosmeticsCatalog = require(Catalogs:WaitForChild("CosmeticsCatalog"))
 local TimeRewards = require(Catalogs:WaitForChild("TimeRewards"))
 local HUDController = require(Client.UI.HUDController)
 local RewardsPanel = require(Client.UI.Screens.RewardsPanel)
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 local Telemetry = require(Client.Network.Telemetry)
 
 -- Once a second while the window is open, so the countdowns tick; slower behind it,
@@ -24,7 +24,7 @@ local CODE_RESULTS = {
 }
 
 type Deps = {
-	remotes: Remotes.Remotes,
+	network: NetworkController.Network,
 	hud: HUDController.HUDController,
 	sfx: any,
 }
@@ -74,14 +74,14 @@ function RewardsController.start(self: RewardsController)
 	end)
 	rewards:bindRedeem(function(code: string)
 		rewards:setCodeResult("CHECKING...", true)
-		deps.remotes.RedeemCode:FireServer({ code = code })
+		deps.network.Send("RedeemCode", { code = code })
 	end)
 	rewards:bindClaim(function(giftId: string)
-		deps.remotes.ClaimReward:FireServer({ rewardId = TimeRewards.RewardPrefix .. giftId })
+		deps.network.Send("ClaimReward", { rewardId = TimeRewards.RewardPrefix .. giftId })
 		Telemetry.track("time_reward_requested", giftId)
 	end)
 
-	Remotes.listen(deps.remotes.ProfileSync, function(payload)
+	deps.network.Observe("ProfileSync", function(payload)
 		if type(payload) ~= "table" or type(payload.timeRewards) ~= "table" then
 			return
 		end
@@ -95,7 +95,7 @@ function RewardsController.start(self: RewardsController)
 		self.claimed = if type(visit.claimed) == "table" then visit.claimed else {}
 		self:_draw()
 	end)
-	deps.remotes.PurchaseResult.OnClientEvent:Connect(function(payload)
+	deps.network.On("PurchaseResult", function(payload)
 		if type(payload) ~= "table" then
 			return
 		end

@@ -6,7 +6,7 @@ local Client = ReplicatedStorage:WaitForChild("Client")
 local UGCCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("UGCCatalog"))
 local HUDController = require(Client.UI.HUDController)
 local MarketPanel = require(Client.UI.Screens.MarketPanel)
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 local Telemetry = require(Client.Network.Telemetry)
 local UiKit = require(Client.UI.UiKit)
 local StallBoards = require(Client.World.StallBoards)
@@ -15,7 +15,7 @@ local THUMBNAIL = "rbxthumb://type=Asset&id=%d&w=150&h=150"
 
 type Deps = {
 	hud: HUDController.HUDController,
-	remotes: Remotes.Remotes,
+	network: NetworkController.Network,
 	boards: StallBoards.StallBoards,
 }
 
@@ -37,7 +37,7 @@ function MarketController.new(deps: Deps): MarketController
 end
 
 function MarketController.start(self: MarketController)
-	local remotes = self.deps.remotes
+	local network = self.deps.network
 	local market = self.deps.hud.market
 
 	market:bindActions({
@@ -45,10 +45,10 @@ function MarketController.start(self: MarketController)
 			self:_buy(assetId)
 		end,
 		claim = function(stallId: string)
-			remotes.ClaimStall:FireServer({ stallId = stallId })
+			network.Send("ClaimStall", { stallId = stallId })
 		end,
 		remove = function(assetId: number)
-			remotes.RemoveListing:FireServer({ assetId = assetId })
+			network.Send("RemoveListing", { assetId = assetId })
 		end,
 		add = function(text: string)
 			local assetId = tonumber((text:match("%d+")))
@@ -59,17 +59,17 @@ function MarketController.start(self: MarketController)
 				return
 			end
 
-			remotes.AddListing:FireServer({ assetId = assetId })
+			network.Send("AddListing", { assetId = assetId })
 		end,
 		release = function()
-			remotes.ReleaseStall:FireServer({})
+			network.Send("ReleaseStall", {})
 		end,
 		browse = function()
-			remotes.ListCreations:FireServer({})
+			network.Send("ListCreations", {})
 		end,
 	})
 
-	remotes.CreationsList.OnClientEvent:Connect(function(payload)
+	network.On("CreationsList", function(payload)
 		if type(payload) ~= "table" or type(payload.items) ~= "table" then
 			return
 		end
@@ -93,14 +93,14 @@ function MarketController.start(self: MarketController)
 		market:showCreations(items)
 	end)
 
-	Remotes.listen(remotes.StallState, function(payload)
+	network.Observe("StallState", function(payload)
 		if type(payload) == "table" and type(payload.stalls) == "table" then
 			self.state = payload
 			self:_render()
 		end
 	end)
 
-	remotes.StallResult.OnClientEvent:Connect(function(payload)
+	network.On("StallResult", function(payload)
 		if type(payload) ~= "table" or type(payload.reason) ~= "string" then
 			return
 		end
@@ -185,7 +185,7 @@ function MarketController._stalls(self: MarketController): ({ MarketPanel.Stall 
 end
 
 function MarketController._buy(self: MarketController, assetId: number)
-	self.deps.remotes.BuyListing:FireServer({ assetId = assetId })
+	self.deps.network.Send("BuyListing", { assetId = assetId })
 	Telemetry.track("market_purchase_requested", tostring(assetId))
 end
 

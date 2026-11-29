@@ -2,10 +2,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = ReplicatedStorage:WaitForChild("Client")
-local Remotes = require(Client.Network.Remotes)
+local NetworkController = require(Client.Network.NetworkController)
 
 type Deps = {
-	remotes: any,
+	network: NetworkController.Network,
 	hud: any,
 	boards: any,
 }
@@ -25,7 +25,7 @@ function LeaderboardController.new(deps: Deps): LeaderboardController
 end
 
 function LeaderboardController.start(self: LeaderboardController)
-	Remotes.listen(self.deps.remotes.LeaderboardData, function(payload: any)
+	self.deps.network.Observe("LeaderboardData", function(payload: any)
 		if type(payload) ~= "table" or type(payload.boards) ~= "table" then
 			return
 		end

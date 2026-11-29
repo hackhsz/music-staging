@@ -85,8 +85,11 @@ src/
     Policies/                      rights, UGC and monetization guardrails (see Rights, below)
   ServerStorage/Server/            server-only modules, never replicated
     Network/Signals                the server's signal registry: every server event other modules listen to
+    Network/NetworkController      the one listener for every ask (rate limit, payload check) and the one sender
     Inits/Priority/CoreInit        turns player join and leave and character spawns into Network/Signals (runs first)
-    Inits/Priority/RemoteBootstrap creates every RemoteEvent from RemoteContract, before any other init loads
+    Inits/Priority/NetworkInit     creates every RemoteEvent from RemoteContract and starts NetworkController
+    Inits/Doors/                   one per system (Shop, Rewards, Profile, Match, Market, World, Onboarding): binds
+                                   its asks on NetworkController once the Backend is wired
     Inits/Backend                  wires the Services together; owns profile sync, purchases, emotes
     Inits/RhythmService            the judge: sessions, beat heartbeat, anti-cheat, scoring
     Inits/FeatureRegistry          requires the catalog modules so they load and validate
@@ -144,7 +147,8 @@ src/
       Screens/                     RunHud, HintBar, SideMenu, MultiplayerPanel, SongSelectScreen,
                                    ResultsScreen, PauseOverlay, ShopPanel, SettingsPanel, StepPad, NoteHighway, SongBar, PadHud,
                                    RivalPortrait, AbilityBar, AbilityPicker, MenuScreen, ProgressPopups, StagesScreen, StagePanels
-    Network/                       Remotes (every remote, resolved once), Telemetry, Signals (the client's signal registry)
+    Network/                       NetworkController (every remote goes through it), Telemetry, Signals (the
+                                   client's signal registry)
     Floor/                         BoardView (the dance floor: tile states, telegraph, timing ring, hit
                                    flashes; copies the authored Workspace.DanceFloor) and RivalFloor (the
                                    rival's ghost floor and bot)
@@ -227,28 +231,30 @@ don't introduce one without asking.
 
 ### Networking
 
-1. **Declare the event in `Shared/Network/RemoteContract.luau` first.** Give it a `name`, a `direction`, the
-   `payload` keys, and a `rateLimitPerSecond` for anything client-to-server. Unlike a positional
-   packet registry, entries here are keyed by name, so you may add one anywhere in the table.
-2. The `RemoteBootstrap` priority init creates the RemoteEvent under `ReplicatedStorage.Remotes` at boot.
-   You never create a RemoteEvent by hand.
-3. Both sides look it up with
-   `remotes:WaitForChild(RemoteContract.Events.YourEvent.name)`.
-4. Every `OnServerEvent` handler starts with the same two guards, in this order: the rate limiter,
-   then a type check on the payload.
+1. **Declare the event in `Shared/Network/RemoteContract.luau` first.** Give it a `name` (the same as its
+   key), a `direction` and its `payload`. A client-to-server event also gets a `rateLimitPerSecond`, and its
+   `payload` maps each key to a type: `"string"`, `"number"` (finite), `"boolean"`, `"table"` or `"any"`,
+   with a trailing `?` for an optional key. Entries are keyed by name, so you may add one anywhere.
+2. The `NetworkInit` priority init creates every RemoteEvent under `ReplicatedStorage.Remotes` at boot.
+   You never create, look up or connect to a RemoteEvent by hand.
+3. **On the server**, `Server/Network/NetworkController` is the only `OnServerEvent` listener. It rate
+   limits each ask and checks its payload against the contract before any handler runs; a payload that
+   fails is dropped and announced on `Network.OnRejected`. Bind the handler in its system's door under
+   `Inits/Doors` (run input stays in `RhythmService`), check only what the contract cannot say, and answer
+   with `NetworkController.SendTo` or `SendAll`.
 
 ```lua
-someRemote.OnServerEvent:Connect(function(player, payload)
-	if not rateLimiter:allow(player, "SomeEvent", RemoteContract.Events.SomeEvent.rateLimitPerSecond) then
-		return
-	end
+NetworkController.On("SomeEvent", function(player: Player, payload: any)
+	-- payload.someId is already a string
+	local ok, reason = backend.Something:doIt(player, payload.someId)
 
-	if type(payload) ~= "table" or type(payload.someId) ~= "string" then
-		return
-	end
-	-- ...
+	NetworkController.SendTo(player, "SomeResult", { ok = ok, reason = reason })
 end)
 ```
+
+4. **On the client**, a controller gets `deps.network` (`Client/Network/NetworkController`) from `Main`:
+   `Send(name, payload)` for an ask, `On(name, fn)` for a moment such as `HitResult`, and `Observe(name, fn)`
+   for state the server pushes, which also hands over the latest payload already heard.
 
 ### Server authority
 
@@ -262,8 +268,9 @@ under `src/`.
   Miss with reason `no_position`, never given an assumed tile.
 - **Anti-cheat is recorded, not just rejected.** `recordSuspicious` counts
   `impossible_tile_travel`, `tile_dwell_too_short`, `repeated_step_attempt`,
-  `stale_or_future_step_index` and `non_adjacent_tile_move_request` on the session. Keep adding to
-  that table rather than silently dropping bad input.
+  `stale_or_future_step_index`, `non_adjacent_tile_move_request` and `malformed_payload` (run input
+  that failed the contract check) on the session. Keep adding to that table rather than silently
+  dropping bad input.
 - **Currency, ownership, unlocks and rewards are server-side.** The client gates the UI for
   friendliness; the server rejects the request regardless.
 - **Timing offset is clamped** to +/- 0.25 s, and a device default never overrides a calibration the
@@ -290,8 +297,8 @@ down:
 
 - `UI/` draws state and reports taps. A screen never requires a controller, a remote or a game rule.
 - `Input/` turns devices into intents (a step, a tapped tile). It does not know what a step means.
-- `Controllers/` hold the logic and are the only place a remote is fired or listened to. Remotes come
-  from `Network/Remotes`; a controller never looks one up itself.
+- `Controllers/` hold the logic and are the only place a remote is fired or listened to, through
+  `deps.network`; a controller never looks one up itself.
 - The `Main` init builds everything and passes each controller what it needs. Add a controller by
   writing the module and wiring it there. Don't grow `Main` or `HUDController` with logic.
 

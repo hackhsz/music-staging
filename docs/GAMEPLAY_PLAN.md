@@ -61,8 +61,8 @@ Tests, multiplayer fixes, content and power-ups all depend on what a "step" mean
 ## 4. Current state (verify before relying on it)
 
 **Architecture.** Client is layered: `Client/UI` (screens, no remotes), `Client/Input`, `Client/Controllers`
-(Run, Lobby, Shop, Calibration, Floor; the only code touching remotes), `Client/Network` (`Remotes.luau` lists every
-remote), `Client/World` (arena `build` and `bind`), `Client/Inits/Main` (wiring only). Server: `Inits/RhythmService`
+(Run, Lobby, Shop, Calibration, Floor; the only code touching remotes), `Client/Network` (`NetworkController`, which every
+remote goes through), `Client/World` (arena `build` and `bind`), `Client/Inits/Main` (wiring only). Server: `Inits/RhythmService`
 (the judge), `Services/MultiplayerService.luau`, `Inits/Backend`. See CLAUDE.md for the full layout.
 
 **The judge** (`src/ServerStorage/Server/Inits/RhythmService.luau`):

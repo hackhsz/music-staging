@@ -3,9 +3,12 @@ local AvatarEditorService = game:GetService("AvatarEditorService")
 local GroupService = game:GetService("GroupService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
+local Server = ServerStorage:WaitForChild("Server")
 local UGCCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("UGCCatalog"))
+local NetworkController = require(Server.Network.NetworkController)
 
 -- Product info is refreshed this often, so an item taken off sale stops selling.
 local INFO_TTL_SECONDS = 600
@@ -24,8 +27,6 @@ type Info = {
 type Creation = { assetId: number, name: string, price: number?, saleLocation: string }
 type Fields = {
 	playerDataService: any,
-	stateRemote: RemoteEvent,
-	resultRemote: RemoteEvent,
 	owners: { [string]: Player },
 	stallOf: { [Player]: string },
 	sales: { [string]: number },
@@ -42,11 +43,9 @@ StallService.__index = StallService
 
 export type StallService = typeof(setmetatable({} :: Fields, StallService))
 
-function StallService.new(playerDataService: any, stateRemote: RemoteEvent, resultRemote: RemoteEvent): StallService
+function StallService.new(playerDataService: any): StallService
 	return setmetatable({
 		playerDataService = playerDataService,
-		stateRemote = stateRemote,
-		resultRemote = resultRemote,
 		owners = {},
 		stallOf = {},
 		sales = {},
@@ -244,15 +243,15 @@ function StallService.payload(self: StallService): any
 end
 
 function StallService.broadcast(self: StallService)
-	self.stateRemote:FireAllClients(self:payload())
+	NetworkController.SendAll("StallState", self:payload())
 end
 
 function StallService.push(self: StallService, player: Player)
-	self.stateRemote:FireClient(player, self:payload())
+	NetworkController.SendTo(player, "StallState", self:payload())
 end
 
 function StallService.reply(self: StallService, player: Player, ok: boolean, reason: string, assetId: number?)
-	self.resultRemote:FireClient(player, { ok = ok, reason = reason, assetId = assetId })
+	NetworkController.SendTo(player, "StallResult", { ok = ok, reason = reason, assetId = assetId })
 end
 
 function StallService.claim(self: StallService, player: Player, stallId: string): (boolean, string)

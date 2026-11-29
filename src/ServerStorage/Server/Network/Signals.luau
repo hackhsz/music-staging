@@ -18,5 +18,10 @@ return {
 				OnCharacterRemoving = Signal.new(),
 			},
 		},
+
+		Network = {
+			-- (player, eventName, reason) an ask whose payload did not match RemoteContract.
+			OnRejected = Signal.new(),
+		},
 	}),
 }

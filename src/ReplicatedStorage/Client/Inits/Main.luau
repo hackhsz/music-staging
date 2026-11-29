@@ -47,7 +47,7 @@ local SettingsController = require(Controllers:WaitForChild("SettingsController"
 local StagesController = require(Controllers:WaitForChild("StagesController"))
 local ShopController = require(Controllers:WaitForChild("ShopController"))
 local WardrobeController = require(Controllers:WaitForChild("WardrobeController"))
-local Remotes = require(Network:WaitForChild("Remotes"))
+local NetworkController = require(Network:WaitForChild("NetworkController"))
 local Telemetry = require(Network:WaitForChild("Telemetry"))
 local FpsLog = require(Client:WaitForChild("Debug"):WaitForChild("FpsLog"))
 
@@ -59,8 +59,7 @@ function Main.Start()
 	Telemetry.track("spawn")
 
 	local deviceMode = DeviceMode.detect()
-	local remotes = Remotes.resolve()
-	Telemetry.bindFunnels(remotes.ReportFunnelStep)
+	NetworkController.Start()
 
 	local boardView = BoardView.new()
 	local audio = AudioController.new()
@@ -159,7 +158,7 @@ function Main.Start()
 	end)
 
 	local floors = FloorController.new({
-		remotes = remotes,
+		network = NetworkController,
 		boardView = boardView,
 		stepMover = stepMover,
 		camera = camera,
@@ -167,12 +166,12 @@ function Main.Start()
 	})
 	local rival = RivalController.new({ hud = hud, floors = floors, portrait = hud.rivalPortrait })
 	local calibration = CalibrationController.new({
-		remotes = remotes,
+		network = NetworkController,
 		hud = hud,
 		deviceMode = deviceMode,
 	})
 	local highwayController = HighwayController.new({
-		remotes = remotes,
+		network = NetworkController,
 		screen = NoteHighway.new(hud.run:getLaneKeys()),
 		boardView = boardView,
 		input = inputController,
@@ -185,13 +184,13 @@ function Main.Start()
 	})
 	highway = highwayController
 	local hub = HubController.new({
-		remotes = remotes,
+		network = NetworkController,
 		stepMover = stepMover,
 		camera = camera,
 		transition = hud.transition,
 	})
 	local shop = ShopController.new({
-		remotes = remotes,
+		network = NetworkController,
 		hud = hud,
 		sfx = sfx,
 		openPass = function()
@@ -199,7 +198,7 @@ function Main.Start()
 		end,
 	})
 	local run = RunController.new({
-		remotes = remotes,
+		network = NetworkController,
 		hud = hud,
 		boardView = boardView,
 		stepMover = stepMover,
@@ -218,7 +217,7 @@ function Main.Start()
 	})
 	clapRun = run
 	local abilities = AbilityController.new({
-		remotes = remotes,
+		network = NetworkController,
 		hud = hud,
 		run = run,
 		sfx = sfx,
@@ -227,7 +226,7 @@ function Main.Start()
 	})
 	local lobby: LobbyController.LobbyController
 	local stages = StagesController.new({
-		remotes = remotes,
+		network = NetworkController,
 		hud = hud,
 		requestChart = function(chartId)
 			lobby:requestChart(chartId)
@@ -237,7 +236,7 @@ function Main.Start()
 		end,
 	})
 	lobby = LobbyController.new({
-		remotes = remotes,
+		network = NetworkController,
 		hud = hud,
 		run = run,
 		shop = shop,
@@ -245,10 +244,10 @@ function Main.Start()
 		hub = hub,
 		stages = stages,
 	})
-	local quests = QuestController.new({ remotes = remotes, hud = hud })
-	local stagePass = StagePassController.new({ remotes = remotes, hud = hud })
+	local quests = QuestController.new({ network = NetworkController, hud = hud })
+	local stagePass = StagePassController.new({ network = NetworkController, hud = hud })
 	local week = WeekController.new({
-		remotes = remotes,
+		network = NetworkController,
 		hud = hud,
 		openShop = function()
 			shop:open()
@@ -261,18 +260,18 @@ function Main.Start()
 		end,
 	})
 	local wardrobe = WardrobeController.new({
-		remotes = remotes,
+		network = NetworkController,
 		hud = hud,
 		openShop = function()
 			shop:open()
 		end,
 	})
-	local market = MarketController.new({ hud = hud, remotes = remotes, boards = StallBoards.new() })
-	local rewards = RewardsController.new({ remotes = remotes, hud = hud, sfx = sfx })
-	local community = CommunityController.new({ remotes = remotes, hud = hud, sfx = sfx })
+	local market = MarketController.new({ hud = hud, network = NetworkController, boards = StallBoards.new() })
+	local rewards = RewardsController.new({ network = NetworkController, hud = hud, sfx = sfx })
+	local community = CommunityController.new({ network = NetworkController, hud = hud, sfx = sfx })
 	local islands: IslandController.IslandController
 	islands = IslandController.new({
-		remotes = remotes,
+		network = NetworkController,
 		hud = hud,
 		hub = hub,
 		openers = {
@@ -297,7 +296,7 @@ function Main.Start()
 		},
 	})
 	local onboarding = OnboardingController.new({
-		remotes = remotes,
+		network = NetworkController,
 		hud = hud,
 		run = run,
 		lobby = lobby,
@@ -309,7 +308,7 @@ function Main.Start()
 	})
 	timingCheck = onboarding
 	local hotkeys = HotkeyController.new({
-		remotes = remotes,
+		network = NetworkController,
 		hud = hud,
 		run = run,
 		lobby = lobby,
@@ -322,10 +321,10 @@ function Main.Start()
 	hub:start()
 	floors:start()
 	calibration:start()
-	SettingsController.new({ remotes = remotes, hud = hud, vfx = vfx, camera = camera }):start()
-	ProgressController.new({ remotes = remotes, hud = hud, sfx = sfx }):start()
+	SettingsController.new({ network = NetworkController, hud = hud, vfx = vfx, camera = camera }):start()
+	ProgressController.new({ network = NetworkController, hud = hud, sfx = sfx }):start()
 	shop:start()
-	LeaderboardController.new({ remotes = remotes, hud = hud, boards = HubBoards.new() }):start()
+	LeaderboardController.new({ network = NetworkController, hud = hud, boards = HubBoards.new() }):start()
 	run:start()
 	abilities:start()
 	AutoplayController.new({ run = run, stepMover = stepMover, abilities = abilities }):start()
