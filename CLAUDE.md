@@ -53,7 +53,9 @@ src/
   ServerScriptService/Server.server.luau   the server's only Script: boots ServerStorage.Server.Inits
   StarterPlayerScripts/Client.client.luau  the client's only LocalScript: boots ReplicatedStorage.Client.Inits
   ReplicatedStorage/Shared/        loaded by both sides; plain ModuleScripts, every one inside a folder
-    Packages/                      third-party code, verbatim: Loader (sleitnick 2.0.0), LemonSignal (1.11.0)
+    Packages/                      third-party code, verbatim but for require paths: Loader (sleitnick 2.0.0),
+                                   LemonSignal (1.11.0), Fusion (0.3.0), Replica (ReplicaClient, ReplicaShared),
+                                   and from AB Testing Place ObjectScope, LazyFrame, collector, persistentcollector
     Utility/                       Lifecycle (the boot), SafeLoader, Signal (wraps LemonSignal), Maid, Stepper, Solvers,
                                    Ease (the easing curves the client animates with), CullingOptimizer (CullerStates:
                                    something runs or draws only near the camera or player and while its activation
@@ -84,6 +86,7 @@ src/
                                    (AbilityCatalog), achievements, economy, levels and the other content tables
     Policies/                      rights, UGC and monetization guardrails (see Rights, below)
   ServerStorage/Server/            server-only modules, never replicated
+    Packages/                      third-party code: ProfileStore (1.0.3), ReplicaServer
     Network/Signals                the server's signal registry: every server event other modules listen to
     Network/NetworkController      the one listener for every ask (rate limit, payload check) and the one sender
     Inits/Priority/CoreInit        turns player join and leave and character spawns into Network/Signals (runs first)
@@ -185,8 +188,8 @@ tools/scripts/                     image helpers for UI art
 ## Architecture
 
 The code follows the lifecycle used in AB Testing Place: two entry scripts, everything else a
-ModuleScript started by them. There is no Knit, no Packet library, no ProfileService and no Janitor;
-don't introduce one without asking.
+ModuleScript started by them. The packages agreed for the framework port are ProfileStore, Replica, Fusion and
+ObjectScope; there is no Knit and no Janitor, and don't introduce another framework or package without asking.
 
 - **Two entry scripts, nothing else runs on its own.** `ServerScriptService.Server` (a Script) and
   `StarterPlayerScripts.Client` (a LocalScript) call `Shared/Utility/Lifecycle.Boot` on
@@ -223,7 +226,10 @@ don't introduce one without asking.
 - **Every Shared module lives in a folder**, never loose at the root of `Shared`. Put a new one in
   the folder it belongs to (`Core`, `Gameplay`, `Floor`, `Music`, `Configurations`, `Avatar`,
   `Network`, `Utility`, `Catalogs`, `Policies`), or make a new folder when none fits.
-- **Shared/Packages** holds third-party code verbatim (`Loader`, `LemonSignal`); don't edit it.
+- **Shared/Packages** and **Server/Packages** hold third-party code verbatim (`Loader`, `LemonSignal`, `Fusion`,
+  Replica, `ProfileStore` 1.0.3, and AB's `ObjectScope`, `LazyFrame`, `collector`, `persistentcollector`); don't
+  edit it. Only require paths were changed when they came in, and ObjectScope's `Wire` (no ByteNet here yet) and
+  `ObjectMap` (this game's classes) are ours.
   **Shared/Utility** holds `Maid`, `SafeLoader`, `Stepper` and `Solvers` (ported from AB Testing
   Place), `Lifecycle`, `Ease`, `CullingOptimizer`, `Path` (dotted paths, from AB), `SignalRegistry`,
   and `Signal`, the wrapper over LemonSignal. Make signals with
