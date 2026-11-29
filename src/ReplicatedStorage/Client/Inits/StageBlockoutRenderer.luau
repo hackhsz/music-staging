@@ -3,8 +3,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local PerformanceBudget = require(Shared:WaitForChild("PerformanceBudget"))
-local RemoteContract = require(Shared:WaitForChild("RemoteContract"))
+local PerformanceBudget = require(Shared:WaitForChild("Configurations"):WaitForChild("PerformanceBudget"))
+local RemoteContract = require(Shared:WaitForChild("Network"):WaitForChild("RemoteContract"))
 local Client = script.Parent.Parent
 local StageLighting = require(Client:WaitForChild("World"):WaitForChild("StageLighting"))
 local World = Client:WaitForChild("World")

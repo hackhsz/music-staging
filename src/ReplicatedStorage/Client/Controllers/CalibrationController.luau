@@ -2,8 +2,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local InputStrategy = require(Shared:WaitForChild("InputStrategy"))
-local Timing = require(Shared:WaitForChild("Timing"))
+local InputStrategy = require(Shared:WaitForChild("Configurations"):WaitForChild("InputStrategy"))
+local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 local HUDController = require(script.Parent.Parent.UI.HUDController)
 local Remotes = require(script.Parent.Parent.Net.Remotes)
 local Telemetry = require(script.Parent.Parent.Net.Telemetry)

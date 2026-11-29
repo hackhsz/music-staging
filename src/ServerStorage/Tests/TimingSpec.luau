@@ -1,5 +1,6 @@
 --!strict
-local Timing = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Timing"))
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 
 local function expect(actual: any, wanted: any, what: string)
 	assert(actual == wanted, string.format("%s: expected %s, got %s", what, tostring(wanted), tostring(actual)))

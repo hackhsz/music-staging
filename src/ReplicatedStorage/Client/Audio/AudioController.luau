@@ -6,7 +6,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AudioCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("AudioCatalog"))
-local AudioClock = require(Shared:WaitForChild("AudioClock"))
+local AudioClock = require(Shared:WaitForChild("Core"):WaitForChild("AudioClock"))
 local SoundGroups = require(script.Parent:WaitForChild("SoundGroups"))
 
 -- A miss muffles the song for a moment, the way Friday Night Funkin' drops the

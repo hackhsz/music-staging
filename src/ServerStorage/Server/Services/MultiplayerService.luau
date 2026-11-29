@@ -2,7 +2,7 @@ local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local MultiplayerModes = require(Shared:WaitForChild("MultiplayerModes"))
+local MultiplayerModes = require(Shared:WaitForChild("Gameplay"):WaitForChild("MultiplayerModes"))
 
 local MultiplayerService = {}
 MultiplayerService.__index = MultiplayerService

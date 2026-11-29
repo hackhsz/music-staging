@@ -81,17 +81,17 @@ remote), `Client/World` (arena `build` and `bind`), `Client/Inits/Main` (wiring 
 `LifeGauge`, `FeverSystem`, `CrowdHype`). Rank S needs accuracy 1 and zero misses; accuracy is unweighted;
 the hype score bonus is defined and never applied; the Fever timer ignores pause.
 
-**Timing.** `Shared/Timing.luau` holds four difficulty profiles (windows, travel window beats, `stepSeconds`)
+**Timing.** `Shared/Core/Timing.luau` holds four difficulty profiles (windows, travel window beats, `stepSeconds`)
 and `gradeWithWindows`, `gradeStandAndWait`, `getStepSeconds`, `analyzeMap`. The client moves its own
 character tile to tile (`Input/StepMover.luau`, steps of 0.14/0.12/0.10/0.09 s) and sends nothing about
 movement; the server reads the replicated position.
 
 **Content.** 7 songs (easy 2, normal 3, hard 2, expert 0). Generated expert charts exist in
-`Shared/Songs/GeneratedCandyPopWarmup.luau` but are not in the catalog. `Timing.analyzeMap` is never called on
+`Shared/Music/Songs/GeneratedCandyPopWarmup.luau` but are not in the catalog. `Timing.analyzeMap` is never called on
 shipped charts; the easy warmup breaks its own travel rule 11 times and Neon Idol Rush once. Two songs have no
 audio entry. `docs/audio-rights-and-chart-qa.md`, which `rightsProof` points to, does not exist.
 `ChartGenerator` emits taps, holds, gold item pickups and song sections. `AbilityCatalog` holds 16 abilities, four per run, run by `Services/AbilityService`. There are no
-modifiers, gimmicks, meter or practice mode. The first-run lesson is `Shared/TutorialChart`.
+modifiers, gimmicks, meter or practice mode. The first-run lesson is `Shared/Music/TutorialChart`.
 
 **Multiplayer defects** (fix in Phase C): restarting or picking a new song in a match leaves stale summaries,
 Results state and rematch requests (P0); `leaveMatch(..., false)` does not tell the rival (P0); a disconnect
@@ -125,7 +125,7 @@ tap; letting go is reported as `SubmitRelease {lane, t}`, and the hold keeps the
 its end (within `Timing.HoldReleaseGrace`), a Good if held for `Timing.HoldGoodFraction`, else a Miss. The character steps toward each pressed arrow and springs back (`StepMover.bounce`), and wobbles on a
 Miss. Scroll time per difficulty is `highwayLeadSeconds` in `Timing`. The floor plays along: the tile beside the
 dancer in a note's direction glows as it is about to land, presses flash it, a Perfect ripples out and Fever
-cycles the lane colours (`BoardView.renderStage`). Lane colours and directions live in `Shared/HighwayLanes`. Code: `Client/Controllers/HighwayController`
+cycles the lane colours (`BoardView.renderStage`). Lane colours and directions live in `Shared/Gameplay/HighwayLanes`. Code: `Client/Controllers/HighwayController`
 and `Client/UI/Screens/NoteHighway`.
 
 B fits the existing generated charts (one adjacent step per beat). B changes a design pillar (Master Plan
@@ -137,7 +137,7 @@ late. B also gives its verdict as soon as a confirmed report matches the note, a
 telegraph on when a note's press window closes rather than waiting for that verdict.
 
 **Floor layouts.** The Workspace attribute `BoardLayout` picks the floor at song start, and it goes to clients
-in `StartSong` (`boardLayout`). Charts are authored for the 5x5 and remapped by `Shared/BoardLayouts.luau`.
+in `StartSong` (`boardLayout`). Charts are authored for the 5x5 and remapped by `Shared/Floor/BoardLayouts.luau`.
 
 | Layout | Floor | Input | Remap |
 |---|---|---|---|
@@ -161,13 +161,13 @@ checks it is plausible:
   for the first few reports.
 - A report usually arrives before the position it describes, so it waits as pending for up to 0.5 s. A step
   in place has no new position to check, so it is checked against how long reports normally take to arrive,
-  with the same band. All of this lives in the pure `Shared/ArrivalLedger.luau`.
+  with the same band. All of this lives in the pure `Shared/Core/ArrivalLedger.luau`.
 
 ## 6. Phase A: core sprint (do only this until the decision gate)
 
 - [x] **A0. Reference doc.** Done: [REFERENCE_GAMES.md](REFERENCE_GAMES.md). Read it before choosing details.
 - [x] **A1. Pure rules with tests.**
-  - New `src/ReplicatedStorage/Shared/CoreRules.luau`: the three modes as data and a pure
+  - New `src/ReplicatedStorage/Shared/Core/CoreRules.luau`: the three modes as data and a pure
     `grade(mode, landingOffset, standSeconds, beatSeconds, difficulty)`. Reuse `Timing.gradeWithWindows` and the
     windows in `Timing.DifficultyProfiles`. Put the A window fractions in `Timing`/`CoreRules` as tunables.
   - A minimal test runner at `src/ServerStorage/Tests/` (`Runner.luau` plus one spec per module, plain
@@ -176,7 +176,7 @@ checks it is plausible:
 - [x] **A2. Arrival reporting.**
   - `Input/StepMover.luau`: add an `onStepLanded(coord, clock)` callback (it knows when each step ends).
   - `Controllers/RunController.luau`: send `ReportArrival` with the server-synced time.
-  - Declare the remote in `Shared/RemoteContract.luau` (rate limit about 20 per second) and add it to
+  - Declare the remote in `Shared/Network/RemoteContract.luau` (rate limit about 20 per second) and add it to
     `USED_EVENTS` in `Client/Net/Remotes.luau`. Add `coreMode` to the `StartSong` payload keys.
   - `RhythmService.server.luau`: handler with the usual guards (rate limiter, then type check), plausibility
     band, per-player delay estimate. Guard against claims for steps that are not current.
@@ -223,7 +223,7 @@ Same order, all on the winning mode.
   cleared and battle ignores a failed player's frozen score; a guest gets a message for a song they do not own
   and the host's list greys it out. Extract the match rules into a pure module so fake players can test them.
   Then run the 2-client test (section 9).
-- [ ] **Phase D, content.** Wire the generated expert charts into `Shared/SongMapCatalog.luau`; fix the easy
+- [ ] **Phase D, content.** Wire the generated expert charts into `Shared/Music/SongMapCatalog.luau`; fix the easy
   warmup and Neon Idol Rush until `Timing.analyzeMap` is clean; add audio entries for `auto-starlight-run-hard`
   and `auto-aurora-drive-easy`; write `docs/audio-rights-and-chart-qa.md`; extend `ChartGenerator` to emit
   slide, danger and bonus with a minimum travel window before any danger; add `analyzeMap` over every shipped
@@ -237,7 +237,7 @@ Same order, all on the winning mode.
   3. **The merged earned meter.** Charge from Perfect and Great streaks, drain on a Miss, the player triggers it
      (new rate-limited `ActivateOverdrive` remote; space bar, gamepad button, on-screen button). The server
      validates a full meter and applies a timed multiplier in place of today's flat +220 per hit. In a match,
-     simultaneous activation earns a co-op bonus. Build on `Shared/FeverSystem.luau`. Versus interference, if
+     simultaneous activation earns a co-op bonus. Build on `Shared/Gameplay/FeverSystem.luau`. Versus interference, if
      ever added, never targets the leader.
   4. **Per-song gimmicks.** A `gimmick` field in song data, one rule per song (mirrored floor, pulsing safe
      zone, dark floor with only the telegraph lit).

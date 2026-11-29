@@ -1,6 +1,6 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Abilities = require(Shared:WaitForChild("Abilities"))
+local Abilities = require(Shared:WaitForChild("Gameplay"):WaitForChild("Abilities"))
 local AbilityCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("AbilityCatalog"))
 
 local function expect(actual: any, wanted: any, what: string)

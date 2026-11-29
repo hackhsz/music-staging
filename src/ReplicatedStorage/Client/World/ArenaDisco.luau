@@ -1,7 +1,7 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Board = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Board"))
+local Board = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Floor"):WaitForChild("Board"))
 local ArenaKit = require(script.Parent.ArenaKit)
 local ArenaPalette = require(script.Parent.ArenaPalette)
 

@@ -21,10 +21,12 @@ SRC = os.path.join(REPO, "src")
 # Disk folder -> instance path, and whether unknown scripts under it are removed.
 ROOTS = [
     ("ReplicatedStorage/Shared", "ReplicatedStorage.Shared", True),
-    ("ServerScriptService/Server", "ServerScriptService.Server", True),
-    ("StarterPlayerScripts/Client", "StarterPlayer.StarterPlayerScripts.Client", True),
+    ("ReplicatedStorage/Client", "ReplicatedStorage.Client", True),
+    ("ServerStorage/Server", "ServerStorage.Server", True),
     ("ServerStorage/Tests", "ServerStorage.Tests", True),
     ("ServerStorage/ArchivedSongs", "ServerStorage.ArchivedSongs", True),
+    ("ServerScriptService", "ServerScriptService", False),
+    ("StarterPlayerScripts", "StarterPlayer.StarterPlayerScripts", False),
 ]
 
 

@@ -8,7 +8,7 @@
 
 **Player experience.** Easy songs feel like a relaxed walk — targets are near, windows are long. Hard songs feel like choreography at sprint speed — long travel distances, short windows, dense patterns. The input never changes; the *routing pressure* does.
 
-**Rules & parameters.** Difficulty raises movement pressure via the GDD's existing dials — travel window `W` (4/2/1 beats), target distance (up to `W−1` tiles), pattern density, BPM (`70–140`) — plus one new dial: **walk speed tiers**. There are **four difficulties** (decision 2026-10-18). Code ids and judgement windows live in `Shared/Timing.luau`, which owns every number:
+**Rules & parameters.** Difficulty raises movement pressure via the GDD's existing dials — travel window `W` (4/2/1 beats), target distance (up to `W−1` tiles), pattern density, BPM (`70–140`) — plus one new dial: **walk speed tiers**. There are **four difficulties** (decision 2026-10-18). Code ids and judgement windows live in `Shared/Core/Timing.luau`, which owns every number:
 
 | Difficulty | Code id | Feel | W | Avatar step time | Distances |
 | --- | --- | --- | --- | --- | --- |

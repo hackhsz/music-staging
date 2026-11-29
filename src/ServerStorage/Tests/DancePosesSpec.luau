@@ -1,7 +1,7 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local DancePoses = require(Shared:WaitForChild("DancePoses"))
-local HighwayLanes = require(Shared:WaitForChild("HighwayLanes"))
+local DancePoses = require(Shared:WaitForChild("Avatar"):WaitForChild("DancePoses"))
+local HighwayLanes = require(Shared:WaitForChild("Gameplay"):WaitForChild("HighwayLanes"))
 
 local function near(a: number, b: number, tolerance: number?): boolean
 	return math.abs(a - b) <= (tolerance or 1e-6)

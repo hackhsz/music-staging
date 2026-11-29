@@ -1,5 +1,5 @@
 --!strict
-local AbilityCatalog = require(script.Parent.Catalogs.AbilityCatalog)
+local AbilityCatalog = require(script.Parent.Parent.Catalogs.AbilityCatalog)
 
 type Ability = AbilityCatalog.Ability
 

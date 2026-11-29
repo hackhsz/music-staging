@@ -13,7 +13,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local HighwayLanes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HighwayLanes"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local HighwayLanes = require(Shared:WaitForChild("Gameplay"):WaitForChild("HighwayLanes"))
 local TextStyles = require(script.Parent.TextStyles)
 local HudBinder = require(script.Parent.HudBinder)
 local PadHud = require(script.Parent.Screens.PadHud)

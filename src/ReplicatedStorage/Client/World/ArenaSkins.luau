@@ -5,7 +5,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Board = require(Shared:WaitForChild("Board"))
+local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
 local CosmeticsCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
 
 local ASSETS_FOLDER = "Assets"

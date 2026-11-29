@@ -4,10 +4,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Board = require(Shared:WaitForChild("Board"))
-local InputStrategy = require(Shared:WaitForChild("InputStrategy"))
-local StepPlanner = require(Shared:WaitForChild("StepPlanner"))
-local Timing = require(Shared:WaitForChild("Timing"))
+local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
+local InputStrategy = require(Shared:WaitForChild("Configurations"):WaitForChild("InputStrategy"))
+local StepPlanner = require(Shared:WaitForChild("Floor"):WaitForChild("StepPlanner"))
+local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 
 type Coord = Board.TileCoord
 

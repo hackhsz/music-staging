@@ -6,9 +6,9 @@ local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Board = require(Shared:WaitForChild("Board"))
+local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
 local VFXCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("VFXCatalog"))
-local TileState = require(Shared:WaitForChild("TileState"))
+local TileState = require(Shared:WaitForChild("Floor"):WaitForChild("TileState"))
 local StageLighting = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("StageLighting"))
 
 local VFXController = {}

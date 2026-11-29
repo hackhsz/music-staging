@@ -4,8 +4,8 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Board = require(Shared:WaitForChild("Board"))
-local Timing = require(Shared:WaitForChild("Timing"))
+local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
+local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 local AbilityController = require(script.Parent.AbilityController)
 local RunController = require(script.Parent.RunController)
 

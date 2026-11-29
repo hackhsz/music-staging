@@ -21,7 +21,7 @@ from music import chart, events as floor_events, floor, lanes, score as score_mo
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_AUDIO_DIR = os.path.join(REPO_ROOT, "assets", "audio")
-DEFAULT_CHART_DIR = os.path.join(REPO_ROOT, "src", "ReplicatedStorage", "Shared", "Songs")
+DEFAULT_CHART_DIR = os.path.join(REPO_ROOT, "src", "ReplicatedStorage", "Shared", "Music", "Songs")
 SOURCE = "scripts/generate-rhythm-map.py"
 
 

@@ -1,7 +1,7 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Board = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Board"))
+local Board = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Floor"):WaitForChild("Board"))
 local BoardView = require(script.Parent.Parent.Floor.BoardView)
 local StepMover = require(script.Parent.Parent.Input.StepMover)
 local Remotes = require(script.Parent.Parent.Net.Remotes)

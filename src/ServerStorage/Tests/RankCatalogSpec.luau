@@ -1,7 +1,7 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local RankCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("RankCatalog"))
-local ScoreSummary = require(Shared:WaitForChild("ScoreSummary"))
+local ScoreSummary = require(Shared:WaitForChild("Core"):WaitForChild("ScoreSummary"))
 
 local NO_BONUS = { firstFinish = false, friendHere = false, firstToday = false }
 

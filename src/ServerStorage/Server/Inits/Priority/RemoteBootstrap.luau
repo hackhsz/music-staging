@@ -1,7 +1,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local RemoteContract = require(Shared:WaitForChild("RemoteContract"))
+local RemoteContract = require(Shared:WaitForChild("Network"):WaitForChild("RemoteContract"))
 
 local RemoteBootstrap = {}
 

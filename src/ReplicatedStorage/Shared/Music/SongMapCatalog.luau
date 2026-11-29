@@ -4,8 +4,8 @@ local GeneratedJustALittleStatic = require(script.Parent.Songs.GeneratedJustALit
 local GeneratedOurHearts = require(script.Parent.Songs.GeneratedOurHearts)
 local GeneratedUnderTheStarlight = require(script.Parent.Songs.GeneratedUnderTheStarlight)
 local SongSchema = require(script.Parent.SongSchema)
-local StraightSteps = require(script.Parent.StraightSteps)
-local Timing = require(script.Parent.Timing)
+local StraightSteps = require(script.Parent.Parent.Floor.StraightSteps)
+local Timing = require(script.Parent.Parent.Core.Timing)
 local TutorialChart = require(script.Parent.TutorialChart)
 
 local SongMapCatalog = {}

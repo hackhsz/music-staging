@@ -1,7 +1,7 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local BoardLayouts = require(Shared:WaitForChild("BoardLayouts"))
-local HighwayLanes = require(Shared:WaitForChild("HighwayLanes"))
+local BoardLayouts = require(Shared:WaitForChild("Floor"):WaitForChild("BoardLayouts"))
+local HighwayLanes = require(Shared:WaitForChild("Gameplay"):WaitForChild("HighwayLanes"))
 
 return {
 	["there is one lane per column of the lane chart"] = function()

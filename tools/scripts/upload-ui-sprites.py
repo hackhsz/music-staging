@@ -31,7 +31,7 @@ reimport = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(reimport)
 
 MAP_PATH = os.path.join(reimport.REPO_ROOT, "assets", "ui-sprites.json")
-LUAU_PATH = os.path.join(reimport.REPO_ROOT, "src", "StarterPlayerScripts", "Client", "UI", "UiSprites.luau")
+LUAU_PATH = os.path.join(reimport.REPO_ROOT, "src", "ReplicatedStorage", "Client", "UI", "UiSprites.luau")
 PAGE = 1024
 PAD = 4
 # A sprite much bigger than it is drawn costs atlas space and buys no

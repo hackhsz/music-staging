@@ -2,7 +2,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
-local InputStrategy = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("InputStrategy"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local InputStrategy = require(Shared:WaitForChild("Configurations"):WaitForChild("InputStrategy"))
 local AbilityController = require(script.Parent.Parent.Controllers.AbilityController)
 local CalibrationController = require(script.Parent.Parent.Controllers.CalibrationController)
 local LobbyController = require(script.Parent.Parent.Controllers.LobbyController)

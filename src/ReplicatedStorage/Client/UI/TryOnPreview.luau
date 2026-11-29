@@ -2,7 +2,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local CosmeticBuilds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CosmeticBuilds"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CosmeticBuilds = require(Shared:WaitForChild("Avatar"):WaitForChild("CosmeticBuilds"))
 
 local SPIN_RADIANS_PER_SECOND = 0.7
 local PREVIEW_FOV = 30

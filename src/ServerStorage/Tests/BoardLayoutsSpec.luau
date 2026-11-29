@@ -1,6 +1,6 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local BoardLayouts = require(Shared:WaitForChild("BoardLayouts"))
+local BoardLayouts = require(Shared:WaitForChild("Floor"):WaitForChild("BoardLayouts"))
 
 local function expect(actual: any, wanted: any, what: string)
 	assert(actual == wanted, string.format("%s: expected %s, got %s", what, tostring(wanted), tostring(actual)))

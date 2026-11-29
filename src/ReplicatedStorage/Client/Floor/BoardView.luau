@@ -2,9 +2,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Board = require(Shared:WaitForChild("Board"))
-local PerformanceBudget = require(Shared:WaitForChild("PerformanceBudget"))
-local TileState = require(Shared:WaitForChild("TileState"))
+local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
+local PerformanceBudget = require(Shared:WaitForChild("Configurations"):WaitForChild("PerformanceBudget"))
+local TileState = require(Shared:WaitForChild("Floor"):WaitForChild("TileState"))
 local StageCue = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("StageCue"))
 local StreamedModel = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("StreamedModel"))
 

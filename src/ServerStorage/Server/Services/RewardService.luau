@@ -15,7 +15,7 @@ local TimeRewards = require(Shared:WaitForChild("Catalogs"):WaitForChild("TimeRe
 local StagePassCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("StagePassCatalog"))
 local CosmeticsCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
 local ShopCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("ShopCatalog"))
-local ScoreSummary = require(Shared:WaitForChild("ScoreSummary"))
+local ScoreSummary = require(Shared:WaitForChild("Core"):WaitForChild("ScoreSummary"))
 
 -- ClaimReward ids for the day's challenges: "daily:" then the challenge id.
 local DAILY_REWARD_PATTERN = "^daily:(.+)$"

@@ -2,7 +2,7 @@
 
 **What it is.** The first-join cards: a drill card with a looping demo of its move and a pip per try, the timing check's tap pad, a one-action card (PLAY), and tips that can ring a lobby button.
 
-**Where.** Authored in `StarterGui.Lesson`, bound by `UI/Screens/TutorialOverlay.luau`. `Controllers/OnboardingController.luau` drives it; the drills and their call-outs come from `Shared/TutorialChart.luau`.
+**Where.** Authored in `StarterGui.Lesson`, bound by `UI/Screens/TutorialOverlay.luau`. `Controllers/OnboardingController.luau` drives it; the drills and their call-outs come from `Shared/Music/TutorialChart.luau`.
 
 **Names the code needs.**
 

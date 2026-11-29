@@ -4,7 +4,7 @@
 
 **Name.** Working title *Dance Dance Step*; the pitch decks call it *Encore*. Both stay until a final name is picked.
 
-*Companions: `PLAYER_PROGRESSION.md` (full progression spec), `UI_REQUIREMENTS_CORE_LOOP.md`, `HUB_LAYOUT.md`, `SELLING_ANIMATIONS.md`, `OPEN_QUESTIONS_AND_RISKS.md`, `MILESTONES.md`. Core loop mechanics live in the Core Gameplay & Patterns GDD; in code they live in `RhythmService.server.luau` and `Shared/Timing.luau`.*
+*Companions: `PLAYER_PROGRESSION.md` (full progression spec), `UI_REQUIREMENTS_CORE_LOOP.md`, `HUB_LAYOUT.md`, `SELLING_ANIMATIONS.md`, `OPEN_QUESTIONS_AND_RISKS.md`, `MILESTONES.md`. Core loop mechanics live in the Core Gameplay & Patterns GDD; in code they live in `RhythmService.server.luau` and `Shared/Core/Timing.luau`.*
 
 ## Design pillars
 

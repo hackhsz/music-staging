@@ -1,7 +1,8 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local PlayerSettings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PlayerSettings"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local PlayerSettings = require(Shared:WaitForChild("Configurations"):WaitForChild("PlayerSettings"))
 local SoundGroups = require(script.Parent.Parent.Audio.SoundGroups)
 local InputController = require(script.Parent.Parent.Input.InputController)
 local StageLighting = require(script.Parent.Parent.World.StageLighting)

@@ -1,5 +1,5 @@
 --!strict
-local ScoreSummary = require(script.Parent.Parent.ScoreSummary)
+local ScoreSummary = require(script.Parent.Parent.Core.ScoreSummary)
 
 export type SetChart = { chartId: string, songTitle: string, difficulty: string }
 export type RankUp = { chartId: string, songTitle: string, difficulty: string, grade: string, challenger: string }

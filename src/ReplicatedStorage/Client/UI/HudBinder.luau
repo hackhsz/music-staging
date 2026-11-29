@@ -10,7 +10,8 @@
 
 local CollectionService = game:GetService("CollectionService")
 
-local HudContract = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HudContract"))
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local HudContract = require(Shared:WaitForChild("Configurations"):WaitForChild("HudContract"))
 
 export type Report = {
 	roles: number,

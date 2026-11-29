@@ -49,7 +49,9 @@ every play test starts from a fresh default profile. Test persistence in a real 
 src/
   ServerScriptService/Server    the server's only Script: boots ServerStorage.Server.Inits
   StarterPlayerScripts/Client   the client's only LocalScript: boots ReplicatedStorage.Client.Inits
-  ReplicatedStorage/Shared/     the rules, the charts and the catalogs, plus Packages/ and Utility/, loaded by both sides
+  ReplicatedStorage/Shared/     loaded by both sides, every module in a folder: Core/ (timing, grading, the beat clock),
+                                Gameplay/, Floor/, Music/ (charts and the song catalog), Configurations/, Avatar/,
+                                Network/ (RemoteContract), Catalogs/, Policies/, Packages/ and Utility/
   ReplicatedStorage/Client/     Inits/ (Main wiring and the client inits), plus UI, Input, Controllers and Net layers and the view, audio and VFX controllers
   ServerStorage/Server/         Inits/ (RemoteBootstrap, Backend, RhythmService...) plus Services/ (classes, constructed in Backend)
   ServerStorage/Tests/          specs for the pure Shared modules
@@ -68,13 +70,13 @@ tools/scripts/                  image helpers for UI art
   services together and owns profiles and purchases, `RhythmService` judges every run, and
   `FeatureRegistry` loads the catalogs so they validate at boot. `RhythmService` reaches the
   Backend through `BackendInit.Get()`; there are no globals.
-- **The network contract is a table.** `Shared/RemoteContract.luau` declares every event, its
+- **The network contract is a table.** `Shared/Network/RemoteContract.luau` declares every event, its
   direction, its payload keys and its rate limit. Entries are keyed by name, so adding one is safe
   anywhere in the table.
 - **The server is the judge.** It reads the player's real character position, grades the beat,
   applies score, life, hype and Fever, and sends the result. The client animates ahead of the
   verdict and defers to it. Suspicious input is counted on the session, not just dropped.
-- **Timing lives in one file.** `Shared/Timing.luau` owns the judgement windows, the three
+- **Timing lives in one file.** `Shared/Core/Timing.luau` owns the judgement windows, the three
   difficulty profiles and the stand-and-wait grading.
 - **Charts are data.** A song is a table of steps with a beat, an x and a y, validated by
   `SongSchema`. `BeatPatterns` holds an authored 5x5 vocabulary and `ChartGenerator` stitches it

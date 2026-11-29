@@ -13,7 +13,7 @@ solo.
 The design authority is [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md); the other documents under
 `docs/` serve it. Where a design document and the code disagree about something already built, the
 code wins and the document needs updating: the core loop lives in `Server/Inits/RhythmService.luau` and
-`Shared/Timing.luau`. Where the code simply has no opinion yet, the plan decides.
+`Shared/Core/Timing.luau`. Where the code simply has no opinion yet, the plan decides.
 
 The working title is Dance Dance Step, which is what the code logs and what the DataStore is named.
 Pitch material calls it *Encore*. Both stand until a final name is picked, so don't rename anything
@@ -43,7 +43,7 @@ Leaving a hold early downgrades to Good at 60% held, otherwise Miss.
 **Danger steps are judged by avoidance.** Standing anywhere except the danger tile when the beat
 lands is a Perfect; standing on it is a Miss.
 
-`Shared/Timing.luau` owns every window and difficulty profile. Never hard-code a timing number
+`Shared/Core/Timing.luau` owns every window and difficulty profile. Never hard-code a timing number
 anywhere else.
 
 ## Layout
@@ -52,30 +52,32 @@ anywhere else.
 src/
   ServerScriptService/Server.server.luau   the server's only Script: boots ServerStorage.Server.Inits
   StarterPlayerScripts/Client.client.luau  the client's only LocalScript: boots ReplicatedStorage.Client.Inits
-  ReplicatedStorage/Shared/        loaded by both sides; plain ModuleScripts
+  ReplicatedStorage/Shared/        loaded by both sides; plain ModuleScripts, every one inside a folder
     Packages/                      third-party code, verbatim: Loader (sleitnick 2.0.0), LemonSignal (1.11.0)
-    Utility/                       Lifecycle (the boot), SafeLoader, Signal (wraps LemonSignal), Maid, Stepper, Solvers
-    RemoteContract.luau            THE network contract: every RemoteEvent, its direction and rate limit
-    Board.luau                     floor maths for the active layout; coord <-> world position; a floor per player
-    BoardLayouts.luau              the floor shapes (5x5, 3x3 pad, four lanes) and the chart remap onto each
-    ArrivalLedger.luau             the client's landing reports, held until the server's view confirms them
-    StepPlanner.luau               pure step maths: neighbours, tap paths, the buffered step queue
-    StraightSteps.luau             keeps easy and normal targets on the dancer's row or column (corner notes)
-    TutorialChart.luau             the first-join lesson: one drill per step type (unfailable, unpaid, unranked)
-    InputStrategy.luau             per-device modes and the input tunables
-    Timing.luau                    judgement windows, difficulty profiles, stand-and-wait grading
-    PlayerSettings.luau            every Settings window option: section, kind, default; the server checks changes against it
-    CosmeticBuilds.luau            how a cosmetic looks on a character, for the real avatar and the shop's try-on preview
-    RhythmSession.luau             per-run beat clock and step cursor
-    HitValidator.luau              judges one submitted hit against one step
-    Scoring.luau  ScoreSummary     points, combo, per-grade counters, end-of-run rank
-    LifeGauge  CrowdHype  FeverSystem    the three run-state meters
-    SongSchema  SongMapCatalog  SongCollection    chart validation, the catalog, unlock rules
-    Ease                           the easing curves the client animates with
-    Abilities                      ability rules: charge, cooldowns, timed effects, verdict changes
-    StageBlockout                  where the arena's zones sit (floor, stage, wall, screens, crowd)
-    Songs/                         the charts in the catalog, written by scripts/ and never by hand; for now
+    Utility/                       Lifecycle (the boot), SafeLoader, Signal (wraps LemonSignal), Maid, Stepper, Solvers,
+                                   Ease (the easing curves the client animates with)
+    Network/RemoteContract         THE network contract: every RemoteEvent, its direction and rate limit
+    Core/                          the judge's rules, the same on server and client
+      Timing                       judgement windows, difficulty profiles, stand-and-wait grading
+      CoreRules                    the play modes and the grade each gives
+      RhythmSession  AudioClock    per-run beat clock and step cursor; where the music is
+      HitValidator                 judges one submitted hit against one step
+      ArrivalLedger                the client's landing reports, held until the server's view confirms them
+      Scoring  ScoreSummary        points, combo, per-grade counters, end-of-run rank
+    Gameplay/                      LifeGauge, CrowdHype, FeverSystem (the three run-state meters); Abilities (charge,
+                                   cooldowns, timed effects, verdict changes); HighwayLanes; MultiplayerModes
+    Floor/                         Board (floor maths for the active layout; coord <-> world; a floor per player),
+                                   BoardLayouts (the floor shapes and the chart remap onto each), TileState,
+                                   StepPlanner (neighbours, tap paths, the buffered step queue), StraightSteps (easy and
+                                   normal targets on the dancer's row or column), StageBlockout (where the arena's zones sit)
+    Music/                         SongSchema (chart validation), SongMapCatalog (the catalog), SongCollection (unlock
+                                   rules), TutorialChart (the first-join lesson: one drill per step type)
+      Songs/                       the charts in the catalog, written by scripts/ and never by hand; for now
                                    Our Hearts, I Don't Wait, Under the Starlight, Just a Little Static and Do You Read Me
+    Configurations/                PlayerSettings (every Settings window option; the server checks changes against it),
+                                   InputStrategy (per-device modes and input tunables), PerformanceBudget, HudContract
+    Avatar/                        CosmeticBuilds (how a cosmetic looks on a character, real avatar and try-on preview),
+                                   DancePoses
     Catalogs/                      cosmetics, emotes, characters, stages, themes, audio, VFX, abilities
                                    (AbilityCatalog), achievements, economy, levels and the other content tables
     Policies/                      rights, UGC and monetization guardrails (see Rights, below)
@@ -196,14 +198,17 @@ don't introduce one without asking.
   `BackendInit.Get()`, which stays nil until Backend's `Start()` has wired every service. There
   are no globals. If you need a new cross-init dependency, hang it off the `Backend` table or
   expose a getter the same way.
+- **Every Shared module lives in a folder**, never loose at the root of `Shared`. Put a new one in
+  the folder it belongs to (`Core`, `Gameplay`, `Floor`, `Music`, `Configurations`, `Avatar`,
+  `Network`, `Utility`, `Catalogs`, `Policies`), or make a new folder when none fits.
 - **Shared/Packages** holds third-party code verbatim (`Loader`, `LemonSignal`); don't edit it.
   **Shared/Utility** holds `Maid`, `SafeLoader`, `Stepper` and `Solvers` (ported from AB Testing
-  Place), `Lifecycle`, and `Signal`, the wrapper over LemonSignal. Make signals with
+  Place), `Lifecycle`, `Ease`, and `Signal`, the wrapper over LemonSignal. Make signals with
   `Signal.new()`, never with LemonSignal directly.
 
 ### Networking
 
-1. **Declare the event in `Shared/RemoteContract.luau` first.** Give it a `name`, a `direction`, the
+1. **Declare the event in `Shared/Network/RemoteContract.luau` first.** Give it a `name`, a `direction`, the
    `payload` keys, and a `rateLimitPerSecond` for anything client-to-server. Unlike a positional
    packet registry, entries here are keyed by name, so you may add one anywhere in the table.
 2. The `RemoteBootstrap` priority init creates the RemoteEvent under `ReplicatedStorage.Remotes` at boot.

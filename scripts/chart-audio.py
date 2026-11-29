@@ -32,7 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from music import chart, events as floor_events, floor, library  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_CHART_DIR = os.path.join(REPO_ROOT, "src", "ReplicatedStorage", "Shared", "Songs")
+DEFAULT_CHART_DIR = os.path.join(REPO_ROOT, "src", "ReplicatedStorage", "Shared", "Music", "Songs")
 SOURCE = "scripts/chart-audio.py"
 
 HOP = 512

@@ -1,8 +1,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local SongMapCatalog = require(Shared:WaitForChild("SongMapCatalog"))
-local Board = require(Shared:WaitForChild("Board"))
+local SongMapCatalog = require(Shared:WaitForChild("Music"):WaitForChild("SongMapCatalog"))
+local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
 
 local BootLog = {}
 

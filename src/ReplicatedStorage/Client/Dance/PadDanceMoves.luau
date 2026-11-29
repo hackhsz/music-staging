@@ -2,8 +2,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local DancePoses = require(Shared:WaitForChild("DancePoses"))
-local Ease = require(Shared:WaitForChild("Ease"))
+local DancePoses = require(Shared:WaitForChild("Avatar"):WaitForChild("DancePoses"))
+local Ease = require(Shared:WaitForChild("Utility"):WaitForChild("Ease"))
 
 type Pose = DancePoses.Pose
 type Layer = DancePoses.Layer

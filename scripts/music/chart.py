@@ -199,7 +199,7 @@ def reachability(steps, bpm, difficulty="normal", tile_seconds=None):
 def target_score(steps):
     """A goal a competent clear should pass, not a perfect run.
 
-    Derived from Shared/Scoring.luau rather than guessed: every step landing
+    Derived from Shared/Core/Scoring.luau rather than guessed: every step landing
     at Good with the combo never breaking. Perfects and step-type bonuses then
     carry the player comfortably past it.
     """

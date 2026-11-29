@@ -1,5 +1,5 @@
 --!strict
-local SongSchema = require(script.Parent.SongSchema)
+local SongSchema = require(script.Parent.Parent.Music.SongSchema)
 
 local StraightSteps = {}
 

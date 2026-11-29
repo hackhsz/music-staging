@@ -2,14 +2,14 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Abilities = require(Shared:WaitForChild("Abilities"))
-local Board = require(Shared:WaitForChild("Board"))
+local Abilities = require(Shared:WaitForChild("Gameplay"):WaitForChild("Abilities"))
+local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
 local AbilityCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("AbilityCatalog"))
-local CrowdHype = require(Shared:WaitForChild("CrowdHype"))
-local FeverSystem = require(Shared:WaitForChild("FeverSystem"))
-local LifeGauge = require(Shared:WaitForChild("LifeGauge"))
-local Scoring = require(Shared:WaitForChild("Scoring"))
-local Timing = require(Shared:WaitForChild("Timing"))
+local CrowdHype = require(Shared:WaitForChild("Gameplay"):WaitForChild("CrowdHype"))
+local FeverSystem = require(Shared:WaitForChild("Gameplay"):WaitForChild("FeverSystem"))
+local LifeGauge = require(Shared:WaitForChild("Gameplay"):WaitForChild("LifeGauge"))
+local Scoring = require(Shared:WaitForChild("Core"):WaitForChild("Scoring"))
+local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 
 -- How often a run with nothing on the floor looks for a charged ability to put there.
 local PICKUP_LOOK_SECONDS = 0.25

@@ -40,7 +40,7 @@ colours are the named tokens in `UiKit.Colors`.
 | Table | Where | Covers |
 |---|---|---|
 | `GRADE_STYLES` | `UI/Screens/RunHud` | The judgement popup per grade |
-| `TileState.PixelPalette` | `Shared/TileState` | Every state a floor tile can be in |
+| `TileState.PixelPalette` | `Shared/Floor/TileState` | Every state a floor tile can be in |
 | `VFXCatalog.Effects` | `Shared/Catalogs/VFXCatalog` | Particles and flashes per event |
 | `ArenaPalette` | `Client/World/ArenaPalette` | The arena: surfaces, the one accent, moods |
 

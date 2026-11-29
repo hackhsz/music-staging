@@ -6,7 +6,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared:WaitForChild("Catalogs"):WaitForChild("Economy"))
 local OnboardingCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("OnboardingCatalog"))
-local TutorialChart = require(Shared:WaitForChild("TutorialChart"))
+local TutorialChart = require(Shared:WaitForChild("Music"):WaitForChild("TutorialChart"))
 
 local STATIONS_FOLDER = "Stations"
 local ANCHOR_NAME = "Anchor"

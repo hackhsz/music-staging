@@ -1,7 +1,7 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local DancePoses = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DancePoses"))
+local DancePoses = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Avatar"):WaitForChild("DancePoses"))
 
 export type Bound = {
 	joint: Motor6D | AnimationConstraint,

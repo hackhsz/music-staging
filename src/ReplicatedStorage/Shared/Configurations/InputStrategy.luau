@@ -1,4 +1,4 @@
-local Timing = require(script.Parent.Timing)
+local Timing = require(script.Parent.Parent.Core.Timing)
 
 local InputStrategy = {}
 

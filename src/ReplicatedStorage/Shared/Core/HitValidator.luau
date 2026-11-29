@@ -1,4 +1,4 @@
-local Board = require(script.Parent.Board)
+local Board = require(script.Parent.Parent.Floor.Board)
 local Timing = require(script.Parent.Timing)
 
 local HitValidator = {}

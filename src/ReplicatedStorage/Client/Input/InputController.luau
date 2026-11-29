@@ -5,8 +5,8 @@ local Workspace = game:GetService("Workspace")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Board = require(Shared:WaitForChild("Board"))
-local InputStrategy = require(Shared:WaitForChild("InputStrategy"))
+local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
+local InputStrategy = require(Shared:WaitForChild("Configurations"):WaitForChild("InputStrategy"))
 
 type Coord = Board.TileCoord
 

@@ -4,18 +4,18 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 
 local modules = {
 	"Catalogs/AudioCatalog",
-	"RemoteContract",
-	"SongMapCatalog",
-	"InputStrategy",
-	"StageBlockout",
-	"CrowdHype",
-	"MultiplayerModes",
+	"Network/RemoteContract",
+	"Music/SongMapCatalog",
+	"Configurations/InputStrategy",
+	"Floor/StageBlockout",
+	"Gameplay/CrowdHype",
+	"Gameplay/MultiplayerModes",
 	"Catalogs/Economy",
 	"Catalogs/EasterEggs",
 	"Catalogs/LeaderboardConfig",
 	"Catalogs/SocialRewards",
 	"Catalogs/LiveOpsPlan",
-	"SongCollection",
+	"Music/SongCollection",
 	"Catalogs/AnimationPacks",
 	"Catalogs/CosmeticsCatalog",
 	"Catalogs/EmoteCatalog",
@@ -23,7 +23,7 @@ local modules = {
 	"Catalogs/CharacterCatalog",
 	"Catalogs/AbilityCatalog",
 	"Catalogs/AchievementCatalog",
-	"ScoreSummary",
+	"Core/ScoreSummary",
 	"Catalogs/VFXCatalog",
 	"Catalogs/ShopCatalog",
 	"Catalogs/IslandCatalog",
@@ -34,7 +34,7 @@ local modules = {
 	"Policies/UGCPolicy",
 	"Policies/MonetizationPolicy",
 	"Catalogs/EarlySupporterProgram",
-	"PerformanceBudget",
+	"Configurations/PerformanceBudget",
 }
 
 local FeatureRegistry = {}
@@ -50,7 +50,7 @@ function FeatureRegistry.Start()
 		require(module)
 	end
 
-	local chartsOk, chartsReason = require(Shared:WaitForChild("SongMapCatalog")).validateAll()
+	local chartsOk, chartsReason = require(Shared:WaitForChild("Music"):WaitForChild("SongMapCatalog")).validateAll()
 
 	if not chartsOk then
 		warn("[DanceDanceStep] A chart failed validation: " .. chartsReason)

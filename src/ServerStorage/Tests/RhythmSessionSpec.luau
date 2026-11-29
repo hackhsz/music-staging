@@ -1,7 +1,7 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local RhythmSession = require(Shared:WaitForChild("RhythmSession"))
-local Timing = require(Shared:WaitForChild("Timing"))
+local RhythmSession = require(Shared:WaitForChild("Core"):WaitForChild("RhythmSession"))
+local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 
 local MAP = { bpm = 120, steps = { { beat = 1, x = 1, y = 1 } } }
 

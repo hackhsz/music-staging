@@ -4,7 +4,7 @@
 
 Decisions made while reconciling the docs with the code:
 
-- **Difficulty count** (Encore deck conflict 1): four difficulties — Easy, Normal, Hard, Expert. Code ids `easy`, `normal`, `hard`, `expert` in `Shared/Timing.luau`; `LifeGauge` has a matching profile for each. The old 1–5 stars are a per-song rating, not a difficulty ladder. Charts that said `easy` were silently falling back to Normal timing because only `beginner` existed; that is fixed.
+- **Difficulty count** (Encore deck conflict 1): four difficulties — Easy, Normal, Hard, Expert. Code ids `easy`, `normal`, `hard`, `expert` in `Shared/Core/Timing.luau`; `LifeGauge` has a matching profile for each. The old 1–5 stars are a per-song rating, not a difficulty ladder. Charts that said `easy` were silently falling back to Normal timing because only `beginner` existed; that is fixed.
 - **How a step is played** (conflict 2): stand-and-wait, as in the GDD and the code. The arrow buttons in the decks are the movement d-pad, not tap-on-the-beat input. The decks should be corrected.
 - **Name** (conflict 4): *Dance Dance Step* is the working title and *Encore* the pitch name; both stay until a final name is picked.
 

@@ -5,7 +5,7 @@ local Workspace = game:GetService("Workspace")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Board = require(Shared:WaitForChild("Board"))
+local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
 local StageLighting = require(script.Parent:WaitForChild("StageLighting"))
 
 local CameraController = {}

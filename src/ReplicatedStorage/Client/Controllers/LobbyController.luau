@@ -1,8 +1,9 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local MultiplayerModes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MultiplayerModes"))
-local SongMapCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SongMapCatalog"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local MultiplayerModes = require(Shared:WaitForChild("Gameplay"):WaitForChild("MultiplayerModes"))
+local SongMapCatalog = require(Shared:WaitForChild("Music"):WaitForChild("SongMapCatalog"))
 local HUDController = require(script.Parent.Parent.UI.HUDController)
 local UiKit = require(script.Parent.Parent.UI.UiKit)
 local Remotes = require(script.Parent.Parent.Net.Remotes)

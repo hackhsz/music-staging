@@ -1,6 +1,7 @@
 --!strict
-local CoreRules = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CoreRules"))
-local Timing = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Timing"))
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local CoreRules = require(Shared:WaitForChild("Core"):WaitForChild("CoreRules"))
+local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 
 local BEAT = 0.5
 

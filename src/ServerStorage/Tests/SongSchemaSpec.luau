@@ -1,5 +1,6 @@
 --!strict
-local SongSchema = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SongSchema"))
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local SongSchema = require(Shared:WaitForChild("Music"):WaitForChild("SongSchema"))
 
 local function expect(actual: any, wanted: any, what: string)
 	assert(actual == wanted, string.format("%s: expected %s, got %s", what, tostring(wanted), tostring(actual)))

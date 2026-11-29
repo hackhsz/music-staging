@@ -3,7 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AnimationPacks = require(Shared:WaitForChild("Catalogs"):WaitForChild("AnimationPacks"))
 local CosmeticsCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
-local CosmeticBuilds = require(Shared:WaitForChild("CosmeticBuilds"))
+local CosmeticBuilds = require(Shared:WaitForChild("Avatar"):WaitForChild("CosmeticBuilds"))
 
 -- Attaches procedural lowpoly visuals for equipped cosmetics to the player
 -- character: lightstick or wand welded to the right hand, equalizer particle trail

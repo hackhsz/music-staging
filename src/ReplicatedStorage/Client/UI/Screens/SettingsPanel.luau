@@ -3,8 +3,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local InputStrategy = require(Shared:WaitForChild("InputStrategy"))
-local PlayerSettings = require(Shared:WaitForChild("PlayerSettings"))
+local InputStrategy = require(Shared:WaitForChild("Configurations"):WaitForChild("InputStrategy"))
+local PlayerSettings = require(Shared:WaitForChild("Configurations"):WaitForChild("PlayerSettings"))
 local MenuScreen = require(script.Parent.MenuScreen)
 local UiKit = require(script.Parent.Parent.UiKit)
 

@@ -2,8 +2,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local SongSchema = require(Shared:WaitForChild("SongSchema"))
-local Timing = require(Shared:WaitForChild("Timing"))
+local SongSchema = require(Shared:WaitForChild("Music"):WaitForChild("SongSchema"))
+local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 local UiKit = require(script.Parent.Parent.UI.UiKit)
 
 local ANNOUNCE_BEATS = 4

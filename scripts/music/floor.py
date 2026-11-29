@@ -60,8 +60,8 @@ RANK = {energy: index for index, energy in enumerate(ENERGIES)}
 # phraseHoldBeats is how long the break at a phrase end is held, stretched to
 # breakSeconds at least, with up to breakClaps claps on the snares inside it.
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-TIMING_PATH = os.path.join(REPO_ROOT, "src", "ReplicatedStorage", "Shared", "Timing.luau")
-RHYTHM_PATH = os.path.join(REPO_ROOT, "src", "ServerScriptService", "Server", "RhythmService.server.luau")
+TIMING_PATH = os.path.join(REPO_ROOT, "src", "ReplicatedStorage", "Shared", "Core", "Timing.luau")
+RHYTHM_PATH = os.path.join(REPO_ROOT, "src", "ServerStorage", "Server", "Inits", "RhythmService.luau")
 # A steady pulse per section instead of the strongest onsets: one two-bar rhythm
 # cell, repeated, so the player can lock into the groove. A slot is only kept
 # where the music hits, and off-beat offsets only where it has an off-beat hit; every second cell drops its tail on

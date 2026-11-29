@@ -5,7 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CosmeticsCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
 local OnboardingCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("OnboardingCatalog"))
-local TutorialChart = require(Shared:WaitForChild("TutorialChart"))
+local TutorialChart = require(Shared:WaitForChild("Music"):WaitForChild("TutorialChart"))
 local Remotes = require(script.Parent.Parent.Net.Remotes)
 local Telemetry = require(script.Parent.Parent.Net.Telemetry)
 

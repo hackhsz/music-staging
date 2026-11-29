@@ -2,8 +2,8 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local FunnelCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("FunnelCatalog"))
 local OnboardingCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("OnboardingCatalog"))
-local SongSchema = require(Shared:WaitForChild("SongSchema"))
-local TutorialChart = require(Shared:WaitForChild("TutorialChart"))
+local SongSchema = require(Shared:WaitForChild("Music"):WaitForChild("SongSchema"))
+local TutorialChart = require(Shared:WaitForChild("Music"):WaitForChild("TutorialChart"))
 
 local function expect(actual: any, wanted: any, what: string)
 	assert(actual == wanted, string.format("%s: expected %s, got %s", what, tostring(wanted), tostring(actual)))

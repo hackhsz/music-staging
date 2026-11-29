@@ -2,7 +2,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local RemoteContract = require(Shared:WaitForChild("RemoteContract"))
+local RemoteContract = require(Shared:WaitForChild("Network"):WaitForChild("RemoteContract"))
 
 -- Every remote the client talks to, resolved once, by the name RemoteContract
 -- declares it under. Controllers read them from here and never look one up.

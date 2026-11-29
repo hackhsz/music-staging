@@ -1,7 +1,7 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local ScoreSummary = require(Shared:WaitForChild("ScoreSummary"))
-local SongMapCatalog = require(Shared:WaitForChild("SongMapCatalog"))
+local ScoreSummary = require(Shared:WaitForChild("Core"):WaitForChild("ScoreSummary"))
+local SongMapCatalog = require(Shared:WaitForChild("Music"):WaitForChild("SongMapCatalog"))
 
 local function expect(actual: any, wanted: any, what: string)
 	assert(actual == wanted, string.format("%s: expected %s, got %s", what, tostring(wanted), tostring(actual)))

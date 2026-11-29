@@ -1,5 +1,6 @@
 --!strict
-local ArrivalLedger = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ArrivalLedger"))
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local ArrivalLedger = require(Shared:WaitForChild("Core"):WaitForChild("ArrivalLedger"))
 
 local CONFIG: ArrivalLedger.Config = {
 	band = 0.08,

@@ -1,9 +1,9 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local CrowdHype = require(Shared:WaitForChild("CrowdHype"))
-local FeverSystem = require(Shared:WaitForChild("FeverSystem"))
-local LifeGauge = require(Shared:WaitForChild("LifeGauge"))
-local Scoring = require(Shared:WaitForChild("Scoring"))
+local CrowdHype = require(Shared:WaitForChild("Gameplay"):WaitForChild("CrowdHype"))
+local FeverSystem = require(Shared:WaitForChild("Gameplay"):WaitForChild("FeverSystem"))
+local LifeGauge = require(Shared:WaitForChild("Gameplay"):WaitForChild("LifeGauge"))
+local Scoring = require(Shared:WaitForChild("Core"):WaitForChild("Scoring"))
 
 local function expect(actual: any, wanted: any, what: string)
 	assert(actual == wanted, string.format("%s: expected %s, got %s", what, tostring(wanted), tostring(actual)))

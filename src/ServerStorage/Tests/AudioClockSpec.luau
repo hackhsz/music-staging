@@ -1,7 +1,7 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local AudioClock = require(Shared:WaitForChild("AudioClock"))
-local Timing = require(Shared:WaitForChild("Timing"))
+local AudioClock = require(Shared:WaitForChild("Core"):WaitForChild("AudioClock"))
+local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 
 local function near(actual: number?, wanted: number, what: string)
 	assert(actual ~= nil, what .. ": no playhead")
