@@ -22,6 +22,7 @@ export type Arena = {
 	setEnergy: (energy: string) -> (),
 	milestone: (combo: number) -> (),
 	updateLeaderboard: (payload: any) -> (),
+	setVisible: (visible: boolean) -> (),
 	partCount: number,
 }
 
@@ -104,6 +105,7 @@ function Arena.bind(root: Instance): Arena
 			disco.milestone()
 		end,
 		updateLeaderboard = screens.updateLeaderboard,
+		setVisible = crowd.setVisible,
 		partCount = partCount,
 	}
 end

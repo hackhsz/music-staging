@@ -61,6 +61,11 @@ local STRIP_GAP = 6
 -- rather than down onto the tiles.
 local PAD_FLOOR_TOP = 0.27
 local PAD_AREA_GAP = 8
+-- Reading a HUD element's layout after the frame's animation has moved it lays the screen out
+-- again, and the pad shot and rival card did that every frame. The area is kept, and rebuilt
+-- when the keys, CLAP or ability cards move (their rects come from VisibleCullStates) or this
+-- often for the top block, whose panels bop with the music.
+local PAD_AREA_REFRESH_SECONDS = 0.5
 
 type Fields = {
 	gui: ScreenGui,
@@ -102,6 +107,10 @@ type Fields = {
 	photoMode: boolean,
 	lessonFocus: boolean,
 	windowOpen: boolean,
+	screenOrigin: Vector2,
+	screenSize: Vector2,
+	padAreaCache: { rect: Rect, at: number, keys: Vector2, clap: Vector2, abilities: Vector2 }?,
+	rivalLimit: number?,
 }
 
 -- The HUD is a set of screens that draw state and report taps. It owns no game
@@ -182,6 +191,10 @@ function HUDController.new(): HUDController
 		photoMode = false,
 		lessonFocus = false,
 		windowOpen = false,
+		screenOrigin = Vector2.zero,
+		screenSize = Vector2.zero,
+		padAreaCache = nil,
+		rivalLimit = nil,
 	}
 	local self = setmetatable(fields, HUDController)
 
@@ -192,6 +205,17 @@ function HUDController.new(): HUDController
 	})
 
 	gui.Parent = playerGui
+
+	local function measureScreen()
+		self.screenOrigin = gui.AbsolutePosition
+		self.screenSize = gui.AbsoluteSize
+		self.padAreaCache = nil
+		self.rivalLimit = nil
+	end
+
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(measureScreen)
+	gui:GetPropertyChangedSignal("AbsolutePosition"):Connect(measureScreen)
+	measureScreen()
 
 	for _, authoredGui in { gameGui, lobbyGui, menuGui, transitionGui, progressGui } do
 		if authoredGui ~= nil then
@@ -262,6 +286,9 @@ function HUDController._abilityFrames(padGui: ScreenGui?, authored: any): { [str
 end
 
 function HUDController.applyDeviceLayout(self: HUDController)
+	self.padAreaCache = nil
+	self.rivalLimit = nil
+
 	local isSmall = UiKit.isSmallViewport()
 	local viewport = UiKit.viewportSize()
 
@@ -292,22 +319,37 @@ function HUDController.padArea(self: HUDController): Rect?
 		return nil
 	end
 
-	local viewport = camera.ViewportSize
-	local screen = self.gui.AbsoluteSize
-	local corner = Vector2.new(math.max(viewport.X - screen.X, 0) / 2, UiKit.topInset())
-	local origin = self.gui.AbsolutePosition
-	local leftBottom, rightWidth, comboBottom = self.run:padFootprint(origin, screen)
-	local phone = UiKit.isPhoneViewport(viewport)
-	local top = math.max(leftBottom, comboBottom, self.rivalPortrait:bottom(origin.Y)) + PAD_AREA_GAP
+	local origin, screen = self.screenOrigin, self.screenSize
 	local keys = self.pad:footprint(origin, screen)
 	local clap = self.pad:clapReach(origin, screen)
 	local abilities = self.abilityBar:reach(origin, screen)
+	local cache = self.padAreaCache
+	local now = os.clock()
+
+	if
+		cache ~= nil
+		and now - cache.at < PAD_AREA_REFRESH_SECONDS
+		and cache.keys == keys
+		and cache.clap == clap
+		and cache.abilities == abilities
+	then
+		return cache.rect
+	end
+
+	local viewport = camera.ViewportSize
+	local corner = Vector2.new(math.max(viewport.X - screen.X, 0) / 2, UiKit.topInset())
+	local leftBottom, rightWidth, comboBottom = self.run:padFootprint(origin, screen)
+	local phone = UiKit.isPhoneViewport(viewport)
+	local top = math.max(leftBottom, comboBottom, self.rivalPortrait:bottom(origin.Y)) + PAD_AREA_GAP
 	local left = math.max(keys.X, PAD_AREA_GAP)
 	local right = math.max(clap.X, abilities.X + PAD_AREA_GAP, if phone then rightWidth + PAD_AREA_GAP else 0)
 	local low = Vector2.new(left, top)
 	local high = Vector2.new(screen.X - right, screen.Y - PAD_AREA_GAP)
+	local rect = Rect.new(corner + low, corner + high)
 
-	return Rect.new(corner + low, corner + high)
+	self.padAreaCache = { rect = rect, at = now, keys = keys, clap = clap, abilities = abilities }
+
+	return rect
 end
 
 -- The rival's card sits where PadHud places it, shrunk if it would reach the
@@ -316,13 +358,20 @@ function HUDController.updateRivalPortrait(self: HUDController, beat: number)
 	local portrait = self.rivalPortrait
 
 	if not portrait:isShown() then
+		self.rivalLimit = nil
 		return
 	end
 
-	local origin = self.gui.AbsolutePosition
-	local screen = self.gui.AbsoluteSize
+	local origin, screen = self.screenOrigin, self.screenSize
 	local below = math.max(self.pad:clapReach(origin, screen).Y, self.abilityBar:reach(origin, screen).Y)
-	portrait:fit(origin.Y + screen.Y - below)
+	local limit = origin.Y + screen.Y - below
+
+	-- fit reads the card's layout, so it runs only when the room under the card changes.
+	if limit ~= self.rivalLimit then
+		self.rivalLimit = limit
+		portrait:fit(limit)
+	end
+
 	portrait:update(beat)
 end
 
@@ -352,6 +401,8 @@ end
 -- score column, and the pause and pad controls.
 function HUDController.setRunActive(self: HUDController, active: boolean)
 	self.runActive = active
+	self.padAreaCache = nil
+	self.rivalLimit = nil
 	self.windows:setBlocked(active)
 
 	if active then

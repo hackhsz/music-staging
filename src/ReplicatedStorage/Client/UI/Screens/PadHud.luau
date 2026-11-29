@@ -48,6 +48,9 @@ export type Lines = {
 }
 
 local GUI_NAME = "PadHud"
+-- The block's music motion is drawn at 30 Hz: a bop read at frame rate costs twice the
+-- layout at 60 fps and eight times at 240, and nobody sees the difference.
+local GROOVE_INTERVAL = 1 / 30
 local SHOWN_ATTRIBUTES = { "BlockShown", "KeysShown" }
 local POP_NAME = "Pop"
 local BOP_NAME = "Bop"
@@ -928,6 +931,11 @@ function PadHud.groove(self: PadHud, beat: number, fever: boolean, loudness: num
 	end
 
 	local now = os.clock()
+
+	if now - self.lastGrooveAt < GROOVE_INTERVAL then
+		return
+	end
+
 	local seconds = math.clamp(now - self.lastGrooveAt, 0, 0.1)
 	local beats = math.clamp(beat - self.lastBeat, 0, 0.5)
 	self.lastGrooveAt = now

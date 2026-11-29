@@ -55,7 +55,9 @@ src/
   ReplicatedStorage/Shared/        loaded by both sides; plain ModuleScripts, every one inside a folder
     Packages/                      third-party code, verbatim: Loader (sleitnick 2.0.0), LemonSignal (1.11.0)
     Utility/                       Lifecycle (the boot), SafeLoader, Signal (wraps LemonSignal), Maid, Stepper, Solvers,
-                                   Ease (the easing curves the client animates with)
+                                   Ease (the easing curves the client animates with), CullingOptimizer (CullerStates:
+                                   something runs or draws only near the camera or player and while its activation
+                                   functions agree, and optionally while on screen (SetViewRadius), checked on a Stepper)
     Network/RemoteContract         THE network contract: every RemoteEvent, its direction and rate limit
     Core/                          the judge's rules, the same on server and client
       Timing                       judgement windows, difficulty profiles, stand-and-wait grading
@@ -105,6 +107,7 @@ src/
     Inits/Main                     wiring only: builds the views and controllers, hands each its deps, starts them
     Inits/StageBlockoutRenderer    binds Workspace.Arena and keeps it on the beat
     Inits/FarVFXCuller  FallGuard  Bouncy    distance culling of StreamedVFX, the fall reset, bouncy pads
+    Inits/PropMotion               spins and bobs PropMotion-tagged props (SpinSpeed, SpinWorld, BobHeight, BobSpeed) while near and on screen
     Debug/FpsLog                   Studio frame-rate lines per state; measure() for A/B checks
     Controllers/                   the game logic, one concern each; the only code that touches remotes
       RunController                one run: session clock, telegraph, settle ring, verdict feedback
@@ -133,6 +136,8 @@ src/
       HudFx  HudWave  GradeLine    the pad HUD's parts: fades and sprite effects, the music-driven equalizer
                                    bars, and the chrome grade call-out; NeonPanel animates the outlined panels
       AvatarPuppet                 a copy of an avatar in a ViewportFrame that mirrors the live dancer
+      VisibleCullState             a GuiObject's visibility and screen rect, kept from property events (ported from
+                                   AB Testing Place); read GetRect() instead of AbsolutePosition in a frame loop
       Screens/                     RunHud, HintBar, SideMenu, MultiplayerPanel, SongSelectScreen,
                                    ResultsScreen, PauseOverlay, ShopPanel, SettingsPanel, StepPad, NoteHighway, SongBar, PadHud,
                                    RivalPortrait, AbilityBar, AbilityPicker, MenuScreen, ProgressPopups, StagesScreen, StagePanels
@@ -203,7 +208,7 @@ don't introduce one without asking.
   `Network`, `Utility`, `Catalogs`, `Policies`), or make a new folder when none fits.
 - **Shared/Packages** holds third-party code verbatim (`Loader`, `LemonSignal`); don't edit it.
   **Shared/Utility** holds `Maid`, `SafeLoader`, `Stepper` and `Solvers` (ported from AB Testing
-  Place), `Lifecycle`, `Ease`, and `Signal`, the wrapper over LemonSignal. Make signals with
+  Place), `Lifecycle`, `Ease`, `CullingOptimizer`, and `Signal`, the wrapper over LemonSignal. Make signals with
   `Signal.new()`, never with LemonSignal directly.
 
 ### Networking
@@ -354,6 +359,12 @@ This matters more here than in most projects, because it is a music game.
 170 dance floor parts, 16 stage lights. `VFXController` picks a quality tier at startup and a
 watchdog drops it when frame rate sags. New stage decoration goes through a quality profile, and
 anything decorative and distant gets the `StreamedVFX` tag so `FarVFXCuller` can cull it.
+Anything that animates or draws only for a place or a state (the arena runs only at the stage) gets a
+`CullerState` on a `CullingOptimizer` rather than its own distance loop. In world UI, give shapes one shared
+image (sliced for rounded corners) instead of a `UICorner`: each UICorner shape is its own draw call.
+Never read `AbsolutePosition` or `AbsoluteSize` in a per-frame loop after writing UI: each read forces a layout.
+Keep the rect with a `VisibleCullState` (or a property-changed connection) and read that, and pause UI tweens
+while their screen is hidden. A spinning or bobbing prop gets the `PropMotion` tag, not its own script.
 
 ## Repo hygiene
 

@@ -2,7 +2,7 @@ local CollectionService = game:GetService("CollectionService")
 
 -- Star states
 local OFF_COLOR = Color3.fromRGB(180, 150, 60) -- soft gold
-local OFF_TRANSPARENCY = 0.6
+local OFF_TRANSPARENCY = 0 -- opaque: each see-through star is a sorted transparent draw call
 local OFF_MATERIAL = Enum.Material.SmoothPlastic
 local ON_TRANSPARENCY = 0.15
 local ON_MATERIAL = Enum.Material.Neon

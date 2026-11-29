@@ -1,7 +1,6 @@
 --!strict
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -33,6 +32,7 @@ type Animated = {
 export type Look = { [string]: any }
 export type ArenaSkins = {
 	onBeat: (phase: number, beatIndex: number) -> (),
+	step: (deltaTime: number) -> (),
 }
 
 -- Swaps the environment around the dance floor for the arena the server names on
@@ -174,7 +174,7 @@ function ArenaSkins.new(defaultRoot: Instance, onLook: (look: Look, sky: Sky?) -
 		show(if type(arenaId) == "string" then arenaId else CosmeticsCatalog.DefaultArenaId)
 	end
 
-	RunService.Heartbeat:Connect(function(deltaTime: number)
+	local function step(deltaTime: number)
 		local hop = (1 - phase) ^ 2
 		local swing = math.sin((beatIndex + phase) * math.pi)
 		local pulse = 1 + BEAT_BOOST * hop
@@ -198,7 +198,7 @@ function ArenaSkins.new(defaultRoot: Instance, onLook: (look: Look, sky: Sky?) -
 				entry.part.Transparency = if lit then entry.baseTransparency else math.max(entry.baseTransparency, FLASH_DIM)
 			end
 		end
-	end)
+	end
 
 	player:GetAttributeChangedSignal(CosmeticsCatalog.ArenaAttribute):Connect(refresh)
 	refresh()
@@ -208,6 +208,7 @@ function ArenaSkins.new(defaultRoot: Instance, onLook: (look: Look, sky: Sky?) -
 			phase = newPhase
 			beatIndex = newBeatIndex
 		end,
+		step = step,
 	}
 end
 

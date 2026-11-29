@@ -16,6 +16,7 @@ local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 local StepMover = require(script.Parent.Parent.Input.StepMover)
 local Remotes = require(script.Parent.Parent.Net.Remotes)
 local Telemetry = require(script.Parent.Parent.Net.Telemetry)
+local StageCue = require(script.Parent.Parent.World.StageCue)
 local HUDController = require(script.Parent.Parent.UI.HUDController)
 local UiKit = require(script.Parent.Parent.UI.UiKit)
 local CalibrationController = require(script.Parent.CalibrationController)
@@ -146,7 +147,6 @@ type Fields = {
 	lastSyncBonus: number,
 	lastBeatInt: number,
 	isGuest: boolean,
-	stageBeat: BindableEvent,
 	coreMode: string,
 	padMode: boolean,
 	clappedStepIndex: number,
@@ -235,12 +235,6 @@ local function tryCall(target: any, method: string, ...: any)
 end
 
 function RunController.new(deps: Deps): RunController
-	-- The lowpoly concert renderer subscribes to this and pulses the lights with
-	-- the playing song.
-	local stageBeat = Instance.new("BindableEvent")
-	stageBeat.Name = "DanceDanceStepStageBeat"
-	stageBeat.Parent = ReplicatedStorage
-
 	local fields: Fields = {
 		deps = deps,
 		session = nil,
@@ -261,7 +255,6 @@ function RunController.new(deps: Deps): RunController
 		lastSyncBonus = 0,
 		lastBeatInt = -1,
 		isGuest = false,
-		stageBeat = stageBeat,
 		coreMode = CoreRules.Default,
 		padMode = false,
 		clappedStepIndex = 0,
@@ -1233,7 +1226,7 @@ function RunController._tick(self: RunController, now: number)
 	local beats = math.max(chartElapsed, 0) / beatSeconds
 	local beatInt = math.floor(beats)
 
-	self.stageBeat:Fire(beats % 1, beatInt)
+	StageCue.setBeat(beats % 1, beatInt)
 
 	if beatInt ~= self.lastBeatInt then
 		self.lastBeatInt = beatInt

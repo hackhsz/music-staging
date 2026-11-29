@@ -11,6 +11,16 @@ place; until then everything sits under Unreleased.
 
 ### Changed
 
+- The arena (crowd, lights, speakers, skins) animates only while the player is at the stage, at 30 Hz from Heartbeat, and the crowd walls are hidden away from it. The song's beat reaches it through `StageCue.setBeat` instead of a BindableEvent fired every frame, so none of it runs inside RenderStepped any more.
+- The crowd walls' silhouettes are slices of one built-in circle image instead of rounded Frames: a run draws about 500 fewer draw calls. Workspace.Arena's walls were converted in the place.
+- `Shared/Utility/CullingOptimizer` adds CullerStates (in range of the camera or player, plus activation functions, with hysteresis and a switch debounce); the arena and `FarVFXCuller` use it.
+- Island data pass in the place: petals and the stars' off state are opaque, small props and leaf canopies no longer cast shadows, island VFX are tagged `StreamedVFX`, world signs stop drawing past 200 studs, the crown's sparkle rate is 40, and `DiscoBall_TEST` moved to `ServerStorage.Archive`.
+- The HUD no longer measures itself every frame: the step pad, clap key and ability bar keep their screen rects through `Client/UI/VisibleCullState` (ported from AB Testing Place), the camera's pad area is cached, the groove meter and the rival card update at 30 Hz, and the ability bar redraws only when a charge, a whole cooldown second or a slot changes.
+- The crowd walls move half their fans each frame, and a fan whose pose hasn't moved a pixel or a degree (or a 3D fan whose pose is unchanged) isn't rewritten.
+- Menu and Stages backgrounds pause their drifting, twinkling and equalizer tweens while hidden.
+- Island props spin and bob from one client init, `PropMotion` (tag a model or part `PropMotion`, attributes `SpinSpeed`, `SpinWorld`, `BobHeight`, `BobSpeed`), only while they are near and on screen. The quest icon and the arrow on the main island use it instead of their own RotationScript and BobScript.
+- `CullerState:SetViewRadius` adds an on-screen test to a CullerState, for things that only need to run while the camera can see them.
+- The server's per-frame judge does less per player: no slide tracking for charts without slides, nothing for a queue already judged, and the position audit looks up only the root part.
 - The code now boots like AB Testing Place: one Script (`ServerScriptService.Server`) and one LocalScript (`StarterPlayerScripts.Client`) start every init under `ServerStorage.Server.Inits` and `ReplicatedStorage.Client.Inits`, priority inits first. Client code moved to `ReplicatedStorage.Client`, server code to `ServerStorage.Server`, and the `_G` Backend global is gone (`BackendInit.Get()`). Behaviour is unchanged; anyone syncing must pull this before their next Argon connect.
 - `Shared/Packages` (Loader, LemonSignal) and `Shared/Utility` (Lifecycle, SafeLoader, Signal, Maid, Stepper, Solvers) replace `Shared/Util`.
 - `Client/Debug/FpsLog` prints frame-rate lines per state in Studio (`Workspace.FpsLog` turns it on or off) and `measure()` takes an A/B sample.

@@ -21,6 +21,8 @@ type Deps = {
 local BIG_EFFECTS = { fever = true, overdrive = true, doublePoints = true, spotlight = true }
 local KICK = 0.6
 local BIG_KICK = 1
+-- The cards count whole seconds, so between server states ten looks a second are plenty.
+local DRAW_INTERVAL = 0.1
 
 type Snapshot = { charge: number, maxCharge: number, slots: { any }, at: number }
 export type Pickup = { slot: number, x: number, y: number }
@@ -30,6 +32,8 @@ type Fields = {
 	enabled: boolean,
 	snapshot: Snapshot?,
 	pickup: Pickup?,
+	drawn: string?,
+	drawnAt: number,
 }
 
 -- The four abilities of a run. The server puts each charged one on the floor
@@ -40,7 +44,7 @@ AbilityController.__index = AbilityController
 export type AbilityController = typeof(setmetatable({} :: Fields, AbilityController))
 
 function AbilityController.new(deps: Deps): AbilityController
-	local fields: Fields = { deps = deps, enabled = false, snapshot = nil, pickup = nil }
+	local fields: Fields = { deps = deps, enabled = false, snapshot = nil, pickup = nil, drawn = nil, drawnAt = 0 }
 
 	return setmetatable(fields, AbilityController)
 end
@@ -121,6 +125,7 @@ function AbilityController._onState(self: AbilityController, payload: any)
 	local deps = self.deps
 	local bar = deps.hud.abilityBar
 	self.enabled = payload.enabled == true and deps.run:isRunning()
+	self.drawn = nil
 	bar:setVisible(self.enabled)
 
 	if not self.enabled then
@@ -160,7 +165,9 @@ function AbilityController._onState(self: AbilityController, payload: any)
 	end
 end
 
--- The server's last word, counted down to now so timers run between verdicts.
+-- The server's last word, counted down to now so timers run between verdicts. The cards
+-- show whole seconds and percents, so they are written only when one of those changes, and
+-- looked at only every DRAW_INTERVAL (a new server state clears drawn and draws at once).
 function AbilityController._draw(self: AbilityController, now: number)
 	local snapshot = self.snapshot
 
@@ -175,9 +182,16 @@ function AbilityController._draw(self: AbilityController, now: number)
 		return
 	end
 
+	if self.drawn ~= nil and now - self.drawnAt < DRAW_INTERVAL then
+		return
+	end
+
+	self.drawnAt = now
+
 	local beatSeconds = self.deps.run:getBeatSeconds()
 	local since = now - snapshot.at
 	local slots = {}
+	local shown = { tostring(snapshot.charge) }
 
 	for index, slot in snapshot.slots do
 		local beatsLeft = tonumber(slot.beatsLeft)
@@ -188,7 +202,19 @@ function AbilityController._draw(self: AbilityController, now: number)
 			usesLeft = slot.usesLeft,
 			onFloor = self.pickup ~= nil and self.pickup.slot == index,
 		}
+
+		local entry = slots[index]
+		local seconds = if entry.beatsLeft ~= nil then tostring(math.ceil(entry.beatsLeft * beatSeconds)) else "-"
+		table.insert(shown, ("%s:%d:%s:%s"):format(tostring(entry.id), math.ceil(entry.readyIn), seconds, tostring(entry.onFloor)))
 	end
+
+	local drawn = table.concat(shown, "|")
+
+	if drawn == self.drawn then
+		return
+	end
+
+	self.drawn = drawn
 
 	self.deps.hud.abilityBar:setState({
 		charge = snapshot.charge,

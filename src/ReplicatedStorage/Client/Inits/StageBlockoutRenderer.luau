@@ -1,10 +1,12 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local PerformanceBudget = require(Shared:WaitForChild("Configurations"):WaitForChild("PerformanceBudget"))
 local RemoteContract = require(Shared:WaitForChild("Network"):WaitForChild("RemoteContract"))
+local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
+local CullingOptimizer = require(Shared:WaitForChild("Utility"):WaitForChild("CullingOptimizer"))
+local Stepper = require(Shared:WaitForChild("Utility"):WaitForChild("Stepper"))
 local Client = script.Parent.Parent
 local StageLighting = require(Client:WaitForChild("World"):WaitForChild("StageLighting"))
 local World = Client:WaitForChild("World")
@@ -16,6 +18,11 @@ local Remotes = require(Client:WaitForChild("Net"):WaitForChild("Remotes"))
 
 local IDLE_BEAT_SECONDS = 60 / 72
 local EXTERNAL_BEAT_TIMEOUT_SECONDS = 0.5
+-- Nobody reads a crowd or a light at frame rate; 30 Hz halves the room's work at 60 fps.
+local ANIMATE_HZ = 30
+local STAGE_CHECKS_PER_SECOND = 4
+local STAGE_RADIUS = 400
+local STAGE_MARGIN = 50
 
 local StageBlockoutRenderer = {}
 
@@ -43,7 +50,37 @@ function StageBlockoutRenderer.Start()
 	end
 
 	local skins = ArenaSkins.new(root, StageLighting.setLook)
-	local lastExternalBeatAt = 0
+	local animator = Stepper.new(ANIMATE_HZ)
+
+	local function animate(deltaTime: number)
+		local phase, beatIndex, beatAt = StageCue.getBeat()
+		local now = os.clock()
+
+		if now - beatAt >= EXTERNAL_BEAT_TIMEOUT_SECONDS then
+			local beats = now / IDLE_BEAT_SECONDS
+			phase, beatIndex = beats % 1, math.floor(beats)
+		end
+
+		arena.onBeat(phase, beatIndex)
+		skins.onBeat(phase, beatIndex)
+		skins.step(deltaTime)
+	end
+
+	-- The room runs only while the player is at the stage and the camera is near it.
+	-- Away from it the crowd walls are hidden too: they are most of the stage's draw calls.
+	arena.setVisible(false)
+	CullingOptimizer.new(STAGE_CHECKS_PER_SECOND)
+		:CreateCullerState(Board.Origin, STAGE_RADIUS)
+		:SetDebounceMargin(STAGE_MARGIN)
+		:AddActivationFunction(StageCue.isOnStage)
+		:Connect(function()
+			arena.setVisible(true)
+			animator:Add(animate)
+		end, function()
+			animator:Remove(animate)
+			arena.setVisible(false)
+		end)
+		:Update(true)
 
 	-- The pad cues the room: the song's energy, a burst on combo milestones, and
 	-- the holds, runs and claps the crowd plays along with.
@@ -61,32 +98,6 @@ function StageBlockoutRenderer.Start()
 		else
 			arena.crowdCue(cue, value)
 		end
-	end)
-
-	-- Main fires the beat phase while a song plays.
-	task.spawn(function()
-		local beatSignal = ReplicatedStorage:WaitForChild("DanceDanceStepStageBeat", 10)
-
-		if beatSignal ~= nil then
-			(beatSignal :: BindableEvent).Event:Connect(function(phase: number, beatIndex: number)
-				lastExternalBeatAt = os.clock()
-				arena.onBeat(phase, beatIndex)
-				skins.onBeat(phase, beatIndex)
-			end)
-		end
-	end)
-
-	RunService.Heartbeat:Connect(function()
-		local now = os.clock()
-
-		if now - lastExternalBeatAt < EXTERNAL_BEAT_TIMEOUT_SECONDS then
-			return
-		end
-
-		local beats = now / IDLE_BEAT_SECONDS
-
-		arena.onBeat(beats % 1, math.floor(beats))
-		skins.onBeat(beats % 1, math.floor(beats))
 	end)
 
 	local remotes = ReplicatedStorage:WaitForChild(RemoteContract.FolderName, 10)

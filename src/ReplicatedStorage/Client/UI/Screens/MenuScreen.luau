@@ -208,9 +208,7 @@ function MenuScreen.new(gui: ScreenGui?): MenuScreen
 			local background = UiKit.child(window, BACKGROUND_NAME, "GuiObject")
 
 			if background ~= nil and root ~= nil and window:GetAttribute(AMBIENCE) == true then
-				MenuAmbience.attach(background, function()
-					return root.Visible and window.Visible
-				end)
+				MenuAmbience.attach(background)
 			end
 		end
 	end

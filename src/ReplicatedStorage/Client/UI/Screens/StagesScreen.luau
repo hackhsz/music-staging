@@ -377,12 +377,9 @@ function StagesScreen._bindButtons(self: StagesScreen, tiles: GuiObject?)
 	end)
 
 	local backdrop = UiKit.authored(self.modeList, "Panel.Skin", "GuiObject")
-	local menu = self.modeList
 
-	if backdrop ~= nil and menu ~= nil then
-		MenuAmbience.attach(backdrop, function()
-			return menu.Visible
-		end)
+	if backdrop ~= nil then
+		MenuAmbience.attach(backdrop)
 	end
 
 	bind(self.setlist, "CloseButton", function()

@@ -34,6 +34,9 @@ type Card = {
 }
 
 local CARD_NAME = "RivalCard"
+-- The card and its puppet move at 30 Hz, like the rest of the pad block; every puppet pose
+-- re-renders its ViewportFrame.
+local UPDATE_INTERVAL = 1 / 30
 local DEFAULT_COLOR = Color3.fromRGB(240, 60, 80)
 local LOSING_TINT = Color3.fromRGB(150, 150, 165)
 local FIT_MIN = 0.55
@@ -474,6 +477,11 @@ function RivalPortrait.update(self: RivalPortrait, beat: number)
 	end
 
 	local now = os.clock()
+
+	if now - self.lastFrame < UPDATE_INTERVAL then
+		return
+	end
+
 	local dt = math.clamp(now - self.lastFrame, 0, 0.1)
 	self.lastFrame = now
 

@@ -2,6 +2,8 @@
 local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
 
+local VisibleCullState = require(script.Parent.VisibleCullState)
+
 local LAYER_NAME = "Ambience"
 -- White sprites, tinted here: six notes, six sparks, six print bits.
 local NOTE_ART = {
@@ -40,7 +42,6 @@ local RECORD_SIZE = 0.62
 local RECORD_POSITION = UDim2.fromScale(0.97, 0.03)
 local RECORD_FAINT = 0.78
 local RECORD_TURN_SECONDS = 24
-local HIDDEN_WAIT_SECONDS = 0.5
 local TWINKLE_SCALE = 1.25
 local BAR_COUNT = 18
 local BAR_AREA = UDim2.fromScale(1, 0.16)
@@ -53,8 +54,10 @@ local PINK = Color3.fromRGB(255, 45, 143)
 
 -- Life behind a menu window: faint notes drifting up its panel and a record turning slowly in
 -- the corner. They are children of the panel's background, so they sit over its art and under
--- everything the window shows. Tweens only.
+-- everything the window shows. Tweens only, and they pause while the window is off screen.
 local MenuAmbience = {}
+
+type Track = (tween: Tween) -> Tween
 
 local function square(image: ImageLabel)
 	local aspect = Instance.new("UIAspectRatioConstraint")
@@ -78,7 +81,7 @@ local function sprite(layer: Frame, art: string): ImageLabel
 end
 
 -- An equalizer along the panel's bottom edge, jumping to new heights on a 120 bpm beat.
-local function equalizer(layer: Frame, isShown: () -> boolean, random: Random)
+local function equalizer(layer: Frame, waitShown: () -> (), track: Track, random: Random)
 	local area = Instance.new("Frame")
 
 	area.BackgroundTransparency = 1
@@ -105,14 +108,14 @@ local function equalizer(layer: Frame, isShown: () -> boolean, random: Random)
 	end
 
 	while layer.Parent ~= nil do
-		if isShown() then
-			for _, bar in bars do
-				TweenService:Create(
-					bar,
-					TweenInfo.new(BEAT_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-					{ Size = UDim2.fromScale(BAR_WIDTH / BAR_COUNT, random:NextNumber(BAR_MIN, 1)) }
-				):Play()
-			end
+		waitShown()
+
+		for _, bar in bars do
+			track(TweenService:Create(
+				bar,
+				TweenInfo.new(BEAT_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ Size = UDim2.fromScale(BAR_WIDTH / BAR_COUNT, random:NextNumber(BAR_MIN, 1)) }
+			))
 		end
 
 		task.wait(BEAT_SECONDS)
@@ -121,23 +124,20 @@ end
 
 -- One note, rising again and again. The first rise starts part-way up so a window that has
 -- just opened is not empty.
-local function drift(layer: Frame, isShown: () -> boolean, random: Random)
+local function drift(layer: Frame, waitShown: () -> (), track: Track, random: Random)
 	local note = sprite(layer, NOTE_ART[1])
 	local from = random:NextNumber(END_Y, START_Y)
 	local twinkle = Instance.new("UIScale")
 
 	twinkle.Parent = note
-	TweenService:Create(
+	track(TweenService:Create(
 		twinkle,
 		TweenInfo.new(random:NextNumber(0.5, 1.4), Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
 		{ Scale = TWINKLE_SCALE }
-	):Play()
+	))
 
 	while layer.Parent ~= nil do
-		if not isShown() then
-			task.wait(HIDDEN_WAIT_SECONDS)
-			continue
-		end
+		waitShown()
 
 		local x = random:NextNumber(0.04, 0.96)
 		local size = random:NextNumber(MIN_SIZE, MAX_SIZE)
@@ -150,27 +150,59 @@ local function drift(layer: Frame, isShown: () -> boolean, random: Random)
 		note.Position = UDim2.fromScale(x, from)
 		note.Rotation = random:NextNumber(-TURN_DEGREES, TURN_DEGREES)
 
-		local rise = TweenService:Create(
+		local rise = track(TweenService:Create(
 			note,
 			TweenInfo.new(random:NextNumber(MIN_SECONDS, MAX_SECONDS) * share, Enum.EasingStyle.Linear),
 			{
 				Position = UDim2.fromScale(x + random:NextNumber(-SWAY, SWAY), END_Y),
 				Rotation = note.Rotation + random:NextNumber(-TURN_DEGREES, TURN_DEGREES),
 			}
-		)
+		))
 
-		rise:Play()
 		rise.Completed:Wait()
 		from = START_Y
 	end
 end
 
--- background: the window's panel art. isShown: whether the window is on screen, so nothing
--- is restarted behind a closed menu.
-function MenuAmbience.attach(background: GuiObject, isShown: () -> boolean)
+-- background: the window's panel art. Whether it is on screen comes from a VisibleCullState,
+-- so a closed menu restarts nothing and its looping tweens stand paused.
+function MenuAmbience.attach(background: GuiObject)
 	if GuiService.ReducedMotionEnabled or background:FindFirstChild(LAYER_NAME) ~= nil then
 		return
 	end
+
+	local onScreen = VisibleCullState.new(background)
+	local running: { [Tween]: boolean } = {}
+
+	-- Hidden windows' loops sleep on the visibility signal instead of polling.
+	local function waitShown()
+		while not onScreen:IsVisible() do
+			onScreen.VisibleChanged:Wait()
+		end
+	end
+
+	local function track(tween: Tween): Tween
+		running[tween] = true
+		tween.Completed:Once(function()
+			running[tween] = nil
+		end)
+
+		if onScreen:IsVisible() then
+			tween:Play()
+		end
+
+		return tween
+	end
+
+	onScreen:OnChange(function(visible: boolean)
+		for tween in running do
+			if visible then
+				tween:Play()
+			else
+				tween:Pause()
+			end
+		end
+	end)
 
 	local layer = Instance.new("Frame")
 
@@ -186,19 +218,19 @@ function MenuAmbience.attach(background: GuiObject, isShown: () -> boolean)
 	record.Size = UDim2.fromScale(RECORD_SIZE, RECORD_SIZE)
 	record.Position = RECORD_POSITION
 	record.ImageTransparency = RECORD_FAINT
-	TweenService:Create(
+	track(TweenService:Create(
 		record,
 		TweenInfo.new(RECORD_TURN_SECONDS, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1),
 		{ Rotation = 360 }
-	):Play()
+	))
 
 	local random = Random.new()
 
 	for _ = 1, NOTE_COUNT do
-		task.spawn(drift, layer, isShown, random)
+		task.spawn(drift, layer, waitShown, track, random)
 	end
 
-	task.spawn(equalizer, layer, isShown, random)
+	task.spawn(equalizer, layer, waitShown, track, random)
 end
 
 return MenuAmbience

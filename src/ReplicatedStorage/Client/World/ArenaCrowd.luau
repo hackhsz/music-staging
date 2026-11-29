@@ -82,6 +82,15 @@ local WALL_FAN_SIZE = Vector2.new(22, 60)
 local WALL_SCALE_FROM = 0.85
 local WALL_SCALE_TO = 1.1
 local WALL_GUI_NAME = "Crowd"
+-- Each wall fan is redrawn every second tick (15 Hz at the arena's 30), and any fan whose pose
+-- rounds to the one already drawn is left alone, so a row sitting still writes nothing.
+local WALL_STAGGER = 2
+local HOP_STEP = 0.02
+local ANGLE_STEP = math.rad(1)
+-- The silhouettes are slices of one built-in circle texture. Shapes that share a
+-- texture batch into a draw call; a UICorner costs a draw call per shape (~500 here).
+local ROUND_IMAGE = "rbxasset://textures/whiteCircle.png"
+local ROUND_IMAGE_RADIUS = 256
 local WALLS: { Wall } = {
 	{ center = Vector3.new(-30, 0, -5), length = 26, alongZ = true, face = Enum.NormalId.Right, riser = 0 },
 	{ center = Vector3.new(-33.5, 1.6, -5), length = 26, alongZ = true, face = Enum.NormalId.Right, riser = 3.5 },
@@ -108,6 +117,7 @@ type Fan = {
 	rightArm: Rest?,
 	stick: Rest?,
 	stickColor: Color3?,
+	posed: { number }?,
 }
 
 type WallFan = {
@@ -123,6 +133,9 @@ type WallFan = {
 	stickPivot: GuiObject,
 	bodyColor: Color3,
 	stickColor: Color3?,
+	drawnLift: number?,
+	drawnStick: number?,
+	drawnArm: number?,
 }
 
 local ArenaCrowd = {}
@@ -134,6 +147,7 @@ export type ArenaCrowd = {
 	onBeat: (phase: number, beatIndex: number) -> (),
 	setEnergy: (energy: string) -> (),
 	milestone: () -> (),
+	setVisible: (visible: boolean) -> (),
 }
 
 -- turn spins the fan about its own centre; 0 faces the floors from behind them.
@@ -200,58 +214,63 @@ function ArenaCrowd.buildStand(kit: ArenaKit.ArenaKit, firstIndex: number)
 	end
 end
 
-local function frame(parent: Instance, name: string, color: Color3?): Frame
+local function frame(parent: Instance, name: string): Frame
 	local item = Instance.new("Frame")
 	item.Name = name
 	item.BorderSizePixel = 0
-	item.BackgroundColor3 = color or Color3.new()
-	item.BackgroundTransparency = if color ~= nil then 0 else 1
+	item.BackgroundTransparency = 1
 	item.Parent = parent
 
 	return item
 end
 
-local function round(parent: Instance, radius: number)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(radius, 0)
-	corner.Parent = parent
+-- roundness is the corner radius as a share of the shape's shorter side, as on a UICorner.
+local function shape(parent: Instance, name: string, color: Color3, pixels: Vector2, roundness: number): ImageLabel
+	local item = Instance.new("ImageLabel")
+	item.Name = name
+	item.BorderSizePixel = 0
+	item.BackgroundTransparency = 1
+	item.Image = ROUND_IMAGE
+	item.ImageColor3 = color
+	item.ScaleType = Enum.ScaleType.Slice
+	item.SliceCenter = Rect.new(ROUND_IMAGE_RADIUS, ROUND_IMAGE_RADIUS, ROUND_IMAGE_RADIUS, ROUND_IMAGE_RADIUS)
+	item.SliceScale = roundness * math.min(pixels.X, pixels.Y) / ROUND_IMAGE_RADIUS
+	item.Parent = parent
+
+	return item
 end
 
 -- A pivot turns its child about the pivot's centre: 0 points it up, 180 down.
-local function limb(parent: Instance, name: string, position: UDim2, size: UDim2, rotation: number, color: Color3): Frame
+local function limb(parent: Instance, name: string, position: UDim2, share: Vector2, rotation: number, color: Color3, fanPixels: Vector2)
 	local pivot = frame(parent, name .. "Pivot")
 	pivot.AnchorPoint = Vector2.new(0.5, 0.5)
 	pivot.Position = position
-	pivot.Size = size
+	pivot.Size = UDim2.fromScale(share.X, share.Y)
 	pivot.Rotation = rotation
 
-	local child = frame(pivot, name, color)
+	local child = shape(pivot, name, color, fanPixels * share * Vector2.new(1, 0.5), 0.5)
 	child.Size = UDim2.fromScale(1, 0.5)
-	round(child, 0.5)
-
-	return child
 end
 
 local function addWallFan(gui: SurfaceGui, name: string, x: number, scale: number, bodyColor: Color3)
+	local fanPixels = WALL_FAN_SIZE * scale
 	local root = frame(gui, name)
 	root.AnchorPoint = Vector2.new(0.5, 1)
 	root.Position = UDim2.new(0, x, 1, 0)
-	root.Size = UDim2.fromOffset(WALL_FAN_SIZE.X * scale, WALL_FAN_SIZE.Y * scale)
+	root.Size = UDim2.fromOffset(fanPixels.X, fanPixels.Y)
 
-	local body = frame(root, "Body", bodyColor)
+	local body = shape(root, "Body", bodyColor, fanPixels * Vector2.new(0.7, 0.42), 0.3)
 	body.AnchorPoint = Vector2.new(0.5, 1)
 	body.Position = UDim2.fromScale(0.5, 1)
 	body.Size = UDim2.fromScale(0.7, 0.42)
-	round(body, 0.3)
 
-	local head = frame(root, "Head", Surface.Structure)
+	local head = shape(root, "Head", Surface.Structure, fanPixels * Vector2.new(0.55, 0.2), 0.5)
 	head.AnchorPoint = Vector2.new(0.5, 1)
 	head.Position = UDim2.fromScale(0.5, 0.57)
 	head.Size = UDim2.fromScale(0.55, 0.2)
-	round(head, 0.5)
 
-	limb(root, "Arm", UDim2.fromScale(0.2, 0.64), UDim2.fromScale(0.18, 0.38), 180, bodyColor)
-	limb(root, "Stick", UDim2.fromScale(0.85, 0.62), UDim2.fromScale(0.18, 0.6), 0, Accent.Lilac)
+	limb(root, "Arm", UDim2.fromScale(0.2, 0.64), Vector2.new(0.18, 0.38), 180, bodyColor, fanPixels)
+	limb(root, "Stick", UDim2.fromScale(0.85, 0.62), Vector2.new(0.18, 0.6), 0, Accent.Lilac, fanPixels)
 end
 
 function ArenaCrowd.buildWalls(kit: ArenaKit.ArenaKit)
@@ -304,6 +323,19 @@ local function rest(arena: Instance, name: string): Rest?
 	return if part ~= nil then { part = part, rest = part.CFrame } else nil
 end
 
+-- Walls authored before the silhouettes became images are Frames; both are read and painted.
+local function tintOf(item: GuiObject): Color3
+	return if item:IsA("ImageLabel") then item.ImageColor3 else item.BackgroundColor3
+end
+
+local function tint(item: GuiObject, color: Color3)
+	if item:IsA("ImageLabel") then
+		item.ImageColor3 = color
+	else
+		item.BackgroundColor3 = color
+	end
+end
+
 -- The part turned about the end of it at offsetY (its top or bottom), then lifted.
 local function swung(entry: Rest, lift: number, angle: number, offsetY: number): CFrame
 	local pivot = entry.rest * CFrame.new(0, offsetY, 0)
@@ -311,16 +343,19 @@ local function swung(entry: Rest, lift: number, angle: number, offsetY: number):
 	return CFrame.new(0, lift, 0) * pivot * CFrame.Angles(0, 0, angle) * CFrame.new(0, -offsetY, 0)
 end
 
-local function bindWalls(arena: Instance): { WallFan }
+local function bindWalls(arena: Instance): ({ WallFan }, { SurfaceGui })
 	local wallFans: { WallFan } = {}
+	local guis: { SurfaceGui } = {}
 
 	for wallIndex in WALLS do
 		local panel = ArenaKit.findPart(arena, ("crowd_wall_%d"):format(wallIndex))
 		local gui = if panel ~= nil then panel:FindFirstChild(WALL_GUI_NAME) else nil
 
-		if gui == nil then
+		if gui == nil or not gui:IsA("SurfaceGui") then
 			continue
 		end
+
+		table.insert(guis, gui)
 
 		local row: { WallFan } = {}
 
@@ -350,7 +385,7 @@ local function bindWalls(arena: Instance): { WallFan }
 				armPivot = armPivot,
 				stick = stick,
 				stickPivot = stickPivot,
-				bodyColor = body.BackgroundColor3,
+				bodyColor = tintOf(body),
 				stickColor = nil,
 				along = 0,
 				seat = 0,
@@ -368,7 +403,7 @@ local function bindWalls(arena: Instance): { WallFan }
 		end
 	end
 
-	return wallFans
+	return wallFans, guis
 end
 
 function ArenaCrowd.bind(arena: Instance): ArenaCrowd
@@ -417,7 +452,7 @@ function ArenaCrowd.bind(arena: Instance): ArenaCrowd
 		fan.seat = ((fanIndex - 1) * SEAT_SPREAD % #fans) / #fans
 	end
 
-	local wallFans = bindWalls(arena)
+	local wallFans, wallGuis = bindWalls(arena)
 
 	for fanIndex, fan in wallFans do
 		fan.seat = ((fanIndex - 1) * SEAT_SPREAD % #wallFans) / #wallFans
@@ -444,6 +479,7 @@ function ArenaCrowd.bind(arena: Instance): ArenaCrowd
 	local hitAt = -math.huge
 	local lift = 0
 	local lastFrame = os.clock()
+	local frameCount = 0
 	local parts: { BasePart } = {}
 	local frames: { CFrame } = {}
 
@@ -456,8 +492,8 @@ function ArenaCrowd.bind(arena: Instance): ArenaCrowd
 
 		for _, fan in wallFans do
 			local color = if missed then Surface.Trim else fan.bodyColor
-			fan.body.BackgroundColor3 = color
-			fan.arm.BackgroundColor3 = color
+			tint(fan.body, color)
+			tint(fan.arm, color)
 		end
 	end
 
@@ -524,6 +560,7 @@ function ArenaCrowd.bind(arena: Instance): ArenaCrowd
 		local now = os.clock()
 		local dt = math.clamp(now - lastFrame, 0, 0.1)
 		lastFrame = now
+		frameCount += 1
 
 		local accent = ArenaPalette.moodAccent(mood, moodCombo)
 		local fever = accent == Accent.Gold
@@ -590,6 +627,25 @@ function ArenaCrowd.bind(arena: Instance): ArenaCrowd
 				fan.lightstick.Color = stickColor
 			end
 
+			local hopStep, armsStep = math.round(hop / HOP_STEP), math.round(arms / HOP_STEP)
+			local swayStep, clapStep, pumpStep =
+				math.round(sway / ANGLE_STEP), math.round(clapping / ANGLE_STEP), math.round(pumping / ANGLE_STEP)
+			local posed = fan.posed
+
+			if posed == nil then
+				fan.posed = { hopStep, armsStep, swayStep, clapStep, pumpStep }
+			elseif
+				posed[1] == hopStep
+				and posed[2] == armsStep
+				and posed[3] == swayStep
+				and posed[4] == clapStep
+				and posed[5] == pumpStep
+			then
+				continue
+			else
+				posed[1], posed[2], posed[3], posed[4], posed[5] = hopStep, armsStep, swayStep, clapStep, pumpStep
+			end
+
 			for _, entry in fan.bodyParts do
 				count += 1
 				parts[count] = entry.part
@@ -623,15 +679,33 @@ function ArenaCrowd.bind(arena: Instance): ArenaCrowd
 		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 
 		for fanIndex, fan in wallFans do
-			local hop, sway, _, clapping, pumping, stickColor = pose(fanIndex, fan)
+			if (fanIndex + frameCount) % WALL_STAGGER ~= 0 then
+				continue
+			end
 
-			fan.root.Position = fan.rest - UDim2.fromOffset(0, hop * WALL_PIXELS_PER_STUD)
-			fan.stickPivot.Rotation = math.deg(sway)
-			fan.armPivot.Rotation = 180 - math.deg(math.max(pumping, clapping))
+			local hop, sway, _, clapping, pumping, stickColor = pose(fanIndex, fan)
+			local lift = math.round(hop * WALL_PIXELS_PER_STUD)
+			local stickTurn = math.round(math.deg(sway))
+			local armTurn = math.round(180 - math.deg(math.max(pumping, clapping)))
+
+			if lift ~= fan.drawnLift then
+				fan.drawnLift = lift
+				fan.root.Position = fan.rest - UDim2.fromOffset(0, lift)
+			end
+
+			if stickTurn ~= fan.drawnStick then
+				fan.drawnStick = stickTurn
+				fan.stickPivot.Rotation = stickTurn
+			end
+
+			if armTurn ~= fan.drawnArm then
+				fan.drawnArm = armTurn
+				fan.armPivot.Rotation = armTurn
+			end
 
 			if fan.stickColor ~= stickColor then
 				fan.stickColor = stickColor
-				fan.stick.BackgroundColor3 = stickColor
+				tint(fan.stick, stickColor)
 			end
 		end
 	end
@@ -662,6 +736,11 @@ function ArenaCrowd.bind(arena: Instance): ArenaCrowd
 			jumpAll(function(fanIndex)
 				return (fanIndex - 1) * WAVE_STEP_SECONDS
 			end)
+		end,
+		setVisible = function(visible)
+			for _, gui in wallGuis do
+				gui.Enabled = visible
+			end
 		end,
 	}
 end

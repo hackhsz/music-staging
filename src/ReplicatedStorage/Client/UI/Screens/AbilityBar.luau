@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local AbilityCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("AbilityCatalog"))
 local TweenSlots = require(script.Parent.Parent.TweenSlots)
 local UiKit = require(script.Parent.Parent.UiKit)
+local VisibleCullState = require(script.Parent.Parent.VisibleCullState)
 
 local Colors = UiKit.Colors
 
@@ -33,7 +34,7 @@ type Slot = {
 	abilityId: string?,
 }
 
-type View = { frame: GuiObject, slots: { Slot } }
+type View = { frame: GuiObject, slots: { Slot }, onScreen: any }
 
 type Fields = {
 	views: { [string]: View },
@@ -113,7 +114,7 @@ local function bindView(frame: GuiObject): View?
 
 	frame.Visible = false
 
-	return { frame = frame, slots = slots }
+	return { frame = frame, slots = slots, onScreen = VisibleCullState.new(frame) }
 end
 
 -- frames maps a layout name to its authored Abilities frame.
@@ -168,8 +169,9 @@ end
 -- big, for the pad shot to keep the floor clear of them; zero while hidden.
 function AbilityBar.reach(self: AbilityBar, origin: Vector2, size: Vector2): Vector2
 	local view = if self.shown and self.active ~= nil then self.views[self.active] else nil
+	local rect = if view ~= nil then view.onScreen:GetRect() else nil
 
-	return if view ~= nil then origin + size - view.frame.AbsolutePosition else Vector2.zero
+	return if rect ~= nil then origin + size - rect.Position else Vector2.zero
 end
 
 function AbilityBar.setLoadout(self: AbilityBar, loadout: { string })

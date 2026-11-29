@@ -301,15 +301,19 @@ end
 
 -- Drops what is too old to matter. Returns a reason for every report whose
 -- position never showed up.
+-- Runs for every playing player every frame, so the usual empty answer is one shared table.
+local NO_REASONS: { string } = table.freeze({})
+
 function ArrivalLedger.expire(self: ArrivalLedger, now: number): { string }
-	local reasons = {}
+	local reasons: { string }? = nil
 
 	for index = #self.claims, 1, -1 do
 		local claim = self.claims[index]
 
 		if not claim.confirmed and now - claim.receivedAt > self.config.confirmSeconds then
 			table.remove(self.claims, index)
-			table.insert(reasons, "arrival_without_position")
+			reasons = reasons or {}
+			table.insert(reasons :: { string }, "arrival_without_position")
 		elseif now - claim.at > self.config.keepSeconds then
 			table.remove(self.claims, index)
 		end
@@ -327,7 +331,7 @@ function ArrivalLedger.expire(self: ArrivalLedger, now: number): { string }
 		end
 	end
 
-	return reasons
+	return reasons or NO_REASONS
 end
 
 function ArrivalLedger.hasPending(self: ArrivalLedger, x: number, y: number): boolean

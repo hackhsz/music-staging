@@ -4,6 +4,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local PadHud = require(script.Parent.PadHud)
 local UiKit = require(script.Parent.Parent.UiKit)
+local VisibleCullState = require(script.Parent.Parent.VisibleCullState)
 
 local Colors = UiKit.Colors
 
@@ -63,6 +64,7 @@ type KeyPart = {
 	flash: GuiObject,
 	press: UIScale,
 	letter: GuiObject?,
+	onScreen: any?,
 }
 
 -- A key the player sees: the same key in every layout, lit together.
@@ -79,6 +81,7 @@ type Fields = {
 	gui: ScreenGui?,
 	clusters: { GuiObject },
 	layoutOf: { [GuiObject]: GuiObject },
+	clusterOnScreen: { [GuiObject]: any },
 	looseKeys: { { button: GuiButton, size: Vector2 } },
 	keys: { [string]: Key },
 	clapKey: Key?,
@@ -190,6 +193,7 @@ function StepPad.new(parent: Instance, gui: ScreenGui?): StepPad
 		gui = gui,
 		clusters = {},
 		layoutOf = {},
+		clusterOnScreen = {},
 		looseKeys = {},
 		keys = {},
 		clapKey = nil,
@@ -261,6 +265,9 @@ function StepPad._bindKeys(self: StepPad, gui: ScreenGui)
 
 		table.insert(self.clusters, cluster)
 		self.layoutOf[cluster] = layout
+		-- The pad shot frames around these every frame; the states keep their rects
+		-- current from property events, so nothing reads the layout per frame.
+		self.clusterOnScreen[cluster] = VisibleCullState.new(cluster)
 
 		-- A layout may put a key outside the cluster: CLAP sits under the other thumb.
 		for _, spec in KEYS do
@@ -270,6 +277,10 @@ function StepPad._bindKeys(self: StepPad, gui: ScreenGui)
 
 			if part ~= nil and key ~= nil then
 				table.insert(key.parts, part)
+
+				if spec.clap then
+					part.onScreen = VisibleCullState.new(part.button)
+				end
 
 				if not part.button:IsDescendantOf(cluster) then
 					local size = part.button.Size
@@ -514,9 +525,11 @@ function StepPad.footprint(self: StepPad, origin: Vector2, size: Vector2): Vecto
 	end
 
 	for _, cluster in self.clusters do
-		if self.layoutOf[cluster].Visible then
-			local reach = cluster.AbsolutePosition + cluster.AbsoluteSize - origin
-			return Vector2.new(reach.X, size.Y - (cluster.AbsolutePosition.Y - origin.Y)) + Vector2.one * KEY_EDGE
+		local rect = self.clusterOnScreen[cluster]:GetRect()
+
+		if rect ~= nil then
+			local reach = rect.Position + rect.Size - origin
+			return Vector2.new(reach.X, size.Y - (rect.Position.Y - origin.Y)) + Vector2.one * KEY_EDGE
 		end
 	end
 
@@ -532,15 +545,11 @@ function StepPad.clapReach(self: StepPad, origin: Vector2, size: Vector2): Vecto
 		return Vector2.zero
 	end
 
-	for _, cluster in self.clusters do
-		local layout = self.layoutOf[cluster]
+	for _, part in clapKey.parts do
+		local rect = if part.onScreen ~= nil then part.onScreen:GetRect() else nil
 
-		if layout.Visible then
-			for _, part in clapKey.parts do
-				if part.button:IsDescendantOf(layout) then
-					return origin + size - part.button.AbsolutePosition + Vector2.one * KEY_EDGE
-				end
-			end
+		if rect ~= nil then
+			return origin + size - rect.Position + Vector2.one * KEY_EDGE
 		end
 	end
 

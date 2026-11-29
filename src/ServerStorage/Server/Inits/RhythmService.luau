@@ -121,10 +121,12 @@ local function getCharacterParts(player: Player)
 	return character, rootPart, humanoid
 end
 
+-- Read for every playing player every frame, so it looks up only the root part.
 local function getPlayerBoardCoord(player: Player, origin: Vector3)
-	local _, rootPart = getCharacterParts(player)
+	local character = player.Character
+	local rootPart = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
 
-	if rootPart ~= nil and Board.isWorldPointInside(rootPart.Position, origin) then
+	if rootPart ~= nil and rootPart:IsA("BasePart") and Board.isWorldPointInside(rootPart.Position, origin) then
 		return Board.worldToCoord(rootPart.Position, origin)
 	end
 
@@ -1235,6 +1237,10 @@ end
 -- Items sit beside the notes and are judged like an onBeat note on their tile,
 -- but a skipped one costs nothing and neither touches the combo.
 local function processDueItems(player: Player, state: any, now: number)
+	if state.items[state.nextItemIndex] == nil then
+		return
+	end
+
 	local timingOffset = judgedOffset(player, state)
 
 	while true do
@@ -1327,8 +1333,37 @@ local function updateHolding(player: Player, state: any, now: number)
 	}, now)
 end
 
+-- Whether a chart has any slide, worked out once per chart: most have none, and the
+-- per-frame scan below is then skipped for every player playing it.
+local slideCharts: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+local function hasSlides(map: any): boolean
+	local known = slideCharts[map]
+
+	if known == nil then
+		known = false
+
+		for _, step in map.steps do
+			if step.type == "slide" then
+				known = true
+				break
+			end
+		end
+
+		slideCharts[map] = known
+	end
+
+	return known
+end
+
 local function updateSlideTracking(state: any, now: number)
 	local session = state.session
+
+	if not hasSlides(session.map) then
+		state.slideTracking = nil
+		return
+	end
+
 	local elapsed = session:getElapsed(now)
 	local bpm = tonumber(session.map.bpm)
 	local beatSeconds = Timing.beatSeconds(bpm)
