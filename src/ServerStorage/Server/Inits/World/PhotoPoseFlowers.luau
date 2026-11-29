@@ -1,4 +1,8 @@
 local CollectionService = game:GetService("CollectionService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Server = ServerStorage:WaitForChild("Server")
+local Signals = require(Server.Network.Signals).Server
 
 local poseIds = {
 	"rbxassetid://130366748695089",
@@ -75,7 +79,7 @@ function PhotoPoseFlowers.Start()
 	end
 	CollectionService:GetInstanceAddedSignal("PhotoPoseFlower"):Connect(setupFlower)
 
-	game.Players.PlayerRemoving:Connect(function(player)
+	Signals:On("Player.OnPlayerRemoving", function(player)
 		playerSessions[player] = nil
 	end)
 end

@@ -5,7 +5,9 @@ local Workspace = game:GetService("Workspace")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Client = ReplicatedStorage:WaitForChild("Client")
 local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
+local Signals = require(Client.Network.Signals).Client
 local StageLighting = require(script.Parent:WaitForChild("StageLighting"))
 
 local CameraController = {}
@@ -199,8 +201,7 @@ function CameraController.new()
 		self:apply()
 	end)
 
-	local player = Players.LocalPlayer
-	table.insert(self.connections, player.CharacterAdded:Connect(function()
+	table.insert(self.connections, Signals:On("Character.OnCharacterAdded", function()
 		task.wait(0.2)
 		self.current = nil
 		self:apply()

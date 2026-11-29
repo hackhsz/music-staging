@@ -4,10 +4,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Client = ReplicatedStorage:WaitForChild("Client")
 local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
 local InputStrategy = require(Shared:WaitForChild("Configurations"):WaitForChild("InputStrategy"))
 local StepPlanner = require(Shared:WaitForChild("Floor"):WaitForChild("StepPlanner"))
 local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
+local Signals = require(Client.Network.Signals).Client
 
 type Coord = Board.TileCoord
 
@@ -191,7 +193,7 @@ function StepMover.new(callbacks: Callbacks): StepMover
 		self:_update(os.clock())
 	end)
 	self:_applyControls()
-	Players.LocalPlayer.CharacterAdded:Connect(function(character)
+	Signals:On("Character.OnCharacterAdded", function(character)
 		character:WaitForChild("Humanoid")
 		setWalking(character, self.freeWalk)
 	end)

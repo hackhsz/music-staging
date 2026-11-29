@@ -14,6 +14,7 @@ local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 local DanceRig = require(script.Parent.DanceRig)
 local PadDanceMoves = require(script.Parent.PadDanceMoves)
 local StepMover = require(Client.Input.StepMover)
+local CoreInit = require(Client.Inits.Priority.CoreInit)
 
 type Pose = DancePoses.Pose
 
@@ -124,15 +125,10 @@ function DanceAnimator.new(): DanceAnimator
 		connections = {},
 	}
 	local self = setmetatable(fields, DanceAnimator)
-	local player = Players.LocalPlayer
 
-	table.insert(self.connections, player.CharacterAdded:Connect(function(character)
+	table.insert(self.connections, CoreInit.ObserveCharacter(function(character)
 		self:_bind(character)
 	end))
-
-	if player.Character ~= nil then
-		self:_bind(player.Character)
-	end
 
 	-- The Animator writes joint transforms before PreSimulation and physics
 	-- places the limbs after it, so this is the one point where an offset

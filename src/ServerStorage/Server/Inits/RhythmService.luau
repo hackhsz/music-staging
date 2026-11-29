@@ -6,7 +6,6 @@ local Workspace = game:GetService("Workspace")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Server = ServerStorage:WaitForChild("Server")
-
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local RemoteContract = require(Shared:WaitForChild("Network"):WaitForChild("RemoteContract"))
 local RhythmSession = require(Shared:WaitForChild("Core"):WaitForChild("RhythmSession"))
@@ -30,6 +29,8 @@ local Services = Server:WaitForChild("Services")
 local RateLimiter = require(Services:WaitForChild("RateLimiter"))
 local AbilityService = require(Services:WaitForChild("AbilityService"))
 local BackendInit = require(script.Parent:WaitForChild("Backend"))
+local Signals = require(Server.Network.Signals).Server
+local CoreInit = require(Server.Inits.Priority.CoreInit)
 
 local remotes = ReplicatedStorage:WaitForChild(RemoteContract.FolderName)
 local songCatalogRemote = remotes:WaitForChild(RemoteContract.Events.SongCatalog.name)
@@ -1605,7 +1606,7 @@ end
 local RhythmService = {}
 
 function RhythmService.Start()
-	Players.PlayerAdded:Connect(function(player)
+	CoreInit.ObservePlayers(function(player)
 		ensureMatchHooks()
 
 		task.delay(1, function()
@@ -1616,7 +1617,7 @@ function RhythmService.Start()
 		end)
 	end)
 
-	Players.PlayerRemoving:Connect(function(player)
+	Signals:On("Player.OnPlayerRemoving", function(player)
 		sessions[player] = nil
 		timingOffsets[player] = nil
 		rateLimiter:clear(player)

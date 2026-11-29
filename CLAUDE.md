@@ -84,6 +84,8 @@ src/
                                    (AbilityCatalog), achievements, economy, levels and the other content tables
     Policies/                      rights, UGC and monetization guardrails (see Rights, below)
   ServerStorage/Server/            server-only modules, never replicated
+    Network/Signals                the server's signal registry: every server event other modules listen to
+    Inits/Priority/CoreInit        turns player join and leave and character spawns into Network/Signals (runs first)
     Inits/Priority/RemoteBootstrap creates every RemoteEvent from RemoteContract, before any other init loads
     Inits/Backend                  wires the Services together; owns profile sync, purchases, emotes
     Inits/RhythmService            the judge: sessions, beat heartbeat, anti-cheat, scoring
@@ -104,6 +106,7 @@ src/
       FunnelService                logs FunnelCatalog's funnels to AnalyticsService
       OnboardingService            lesson drills passed, steps and tips done, the one-time gift; pushed to the client
   ReplicatedStorage/Client/        client-only modules, started by the Client entry script
+    Inits/Priority/CoreInit        turns the local character's spawns into Network/Signals (runs first)
     Inits/Main                     wiring only: builds the views and controllers, hands each its deps, starts them
     Inits/StageBlockoutRenderer    binds Workspace.Arena and keeps it on the beat
     Inits/FarVFXCuller  FallGuard  Bouncy    distance culling of StreamedVFX, the fall reset, bouncy pads
@@ -141,7 +144,7 @@ src/
       Screens/                     RunHud, HintBar, SideMenu, MultiplayerPanel, SongSelectScreen,
                                    ResultsScreen, PauseOverlay, ShopPanel, SettingsPanel, StepPad, NoteHighway, SongBar, PadHud,
                                    RivalPortrait, AbilityBar, AbilityPicker, MenuScreen, ProgressPopups, StagesScreen, StagePanels
-    Network/                       Remotes (every remote, resolved once), Telemetry
+    Network/                       Remotes (every remote, resolved once), Telemetry, Signals (the client's signal registry)
     Floor/                         BoardView (the dance floor: tile states, telegraph, timing ring, hit
                                    flashes; copies the authored Workspace.DanceFloor) and RivalFloor (the
                                    rival's ghost floor and bot)
@@ -199,6 +202,14 @@ don't introduce one without asking.
   requires from it (`require(Client.UI.UiKit)`); siblings use `require(script.Parent.Timing)`. Never
   walk ancestors with `script.Parent.Parent`: it encodes today's depth and breaks on the next move.
   There is no require-by-string and no `@game/...` alias in this project.
+- **Signals are declared, then used by path.** `Server/Network/Signals` and `Client/Network/Signals`
+  list every event other modules listen to, as a nested table with a comment giving the payload.
+  Listen with `Signals:On("Player.OnPlayerRemoving", fn)` and fire with `Signals:Fire(path, ...)`;
+  firing a path that is not declared does nothing, so declare it beside the others first.
+- **Player and character events come from CoreInit**, never from `Players` or `LocalPlayer` directly.
+  A module that needs every player calls `CoreInit.ObservePlayers(fn)` (the players already here,
+  then each new one) and listens to `Player.OnPlayerRemoving`; on the client,
+  `CoreInit.ObserveCharacter(fn)` or `Character.OnCharacterAdded`.
 - **Services are classes.** `PlayerDataService.new()`, `RewardService.new(playerDataService)`.
   The `Backend` init constructs them once and holds them.
 - **Inits reach each other by require.** `RhythmService` gets the Backend through
@@ -210,7 +221,8 @@ don't introduce one without asking.
   `Network`, `Utility`, `Catalogs`, `Policies`), or make a new folder when none fits.
 - **Shared/Packages** holds third-party code verbatim (`Loader`, `LemonSignal`); don't edit it.
   **Shared/Utility** holds `Maid`, `SafeLoader`, `Stepper` and `Solvers` (ported from AB Testing
-  Place), `Lifecycle`, `Ease`, `CullingOptimizer`, and `Signal`, the wrapper over LemonSignal. Make signals with
+  Place), `Lifecycle`, `Ease`, `CullingOptimizer`, `Path` (dotted paths, from AB), `SignalRegistry`,
+  and `Signal`, the wrapper over LemonSignal. Make signals with
   `Signal.new()`, never with LemonSignal directly.
 
 ### Networking
@@ -325,8 +337,8 @@ See [docs/UI_STYLE.md](docs/UI_STYLE.md) before changing how anything looks.
 - `task.wait`/`task.spawn`/`task.delay`, never `wait`/`spawn`/`delay`.
 - Prefer early returns and guard clauses to nested `if`s.
 - Tag warnings with the game name: `warn("[DanceDanceStep] ...")`.
-- Clear per-player tables on `PlayerRemoving`. Every service that keys state by `Player` already has
-  a `:clear(player)`; call it from the existing handler in `Backend` or `RhythmService`.
+- Clear per-player tables on `Player.OnPlayerRemoving`. Every service that keys state by `Player` already
+  has a `:clear(player)`; call it from the existing handler in `Backend` or `RhythmService`.
 - Wrap `DataStore`, `MarketplaceService` and asset loads in `pcall` and handle the failure path.
 - Don't invent Roblox APIs.
 

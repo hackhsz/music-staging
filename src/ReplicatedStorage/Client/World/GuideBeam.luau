@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = ReplicatedStorage:WaitForChild("Client")
 local UiKit = require(Client.UI.UiKit)
+local Signals = require(Client.Network.Signals).Client
 
 local MARKER_LIFT = Vector3.new(0, 7, 0)
 local MARKER_SIZE = UDim2.fromOffset(220, 70)
@@ -36,7 +37,7 @@ function GuideBeam.new(): GuideBeam
 		beam = nil,
 	} :: Fields, GuideBeam)
 
-	Players.LocalPlayer.CharacterAdded:Connect(function()
+	Signals:On("Character.OnCharacterAdded", function()
 		if self.target ~= nil then
 			self:pointTo(self.target, self.label)
 		end

@@ -65,7 +65,9 @@ tools/scripts/                  image helpers for UI art
 - **Two entry scripts and a lifecycle.** `ServerScriptService.Server` and
   `StarterPlayerScripts.Client` boot their side's `Inits` through `Shared/Utility/Lifecycle`:
   `Inits/Priority` runs first through `Init()`, then every other init's `Start()` is spawned. Each
-  init is a ModuleScript; nothing else under `src/` runs on its own.
+  init is a ModuleScript; nothing else under `src/` runs on its own. `Inits/Priority/CoreInit` turns
+  player and character events into the `Network/Signals` registry on each side, so no other module
+  connects to `Players`.
 - **The server inits.** `RemoteBootstrap` (priority) creates the RemoteEvents, `Backend` wires the
   services together and owns profiles and purchases, `RhythmService` judges every run, and
   `FeatureRegistry` loads the catalogs so they validate at boot. `RhythmService` reaches the

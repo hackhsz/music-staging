@@ -4,7 +4,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Server = ServerStorage:WaitForChild("Server")
-
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local RemoteContract = require(Shared:WaitForChild("Network"):WaitForChild("RemoteContract"))
 local AbilityCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("AbilityCatalog"))
@@ -15,6 +14,9 @@ local SongMapCatalog = require(Shared:WaitForChild("Music"):WaitForChild("SongMa
 local RankCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("RankCatalog"))
 local DailyChallenges = require(Shared:WaitForChild("Catalogs"):WaitForChild("DailyChallenges"))
 local PlayerSettings = require(Shared:WaitForChild("Configurations"):WaitForChild("PlayerSettings"))
+
+local Signals = require(Server.Network.Signals).Server
+local CoreInit = require(Server.Inits.Priority.CoreInit)
 
 local Services = Server:WaitForChild("Services")
 local PlayerDataService = require(Services:WaitForChild("PlayerDataService"))
@@ -343,10 +345,6 @@ local function onPlayerAdded(player: Player)
 		end
 	end)
 
-	player.CharacterAdded:Connect(function(character)
-		applyCosmeticsToCharacter(player, character)
-	end)
-
 	if player.Character ~= nil then
 		applyCosmeticsToCharacter(player, player.Character)
 	end
@@ -361,14 +359,12 @@ function BackendInit.Get(): any?
 end
 
 function BackendInit.Start()
-	-- Backend can finish starting after the first player has joined.
-	Players.PlayerAdded:Connect(onPlayerAdded)
+	CoreInit.ObservePlayers(onPlayerAdded)
+	-- Before the profile loads this finds nothing to put on; onPlayerAdded dresses
+	-- the character that is there once it has.
+	Signals:On("Player.Character.OnCharacterAdded", applyCosmeticsToCharacter)
 
-	for _, player in Players:GetPlayers() do
-		task.spawn(onPlayerAdded, player)
-	end
-
-	Players.PlayerRemoving:Connect(function(player)
+	Signals:On("Player.OnPlayerRemoving", function(player)
 		rateLimiter:clear(player)
 		multiplayerService:clear(player)
 		cosmeticVisualsService:clear(player)

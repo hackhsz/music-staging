@@ -2,8 +2,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Client = ReplicatedStorage:WaitForChild("Client")
 local AnimationPacks = require(Shared:WaitForChild("Catalogs"):WaitForChild("AnimationPacks"))
 local EmoteCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("EmoteCatalog"))
+local Signals = require(Client.Network.Signals).Client
 
 -- Plays Roblox-owned catalog dance emotes on the player avatar at key
 -- gameplay moments. Tracks are played on the local client: player
@@ -86,7 +88,7 @@ function AvatarReactionController.new()
 		lastMilestoneCombo = 0,
 	}, AvatarReactionController)
 
-	self.player.CharacterAdded:Connect(function()
+	Signals:On("Character.OnCharacterAdded", function()
 		self.feverTrack = nil
 		self.feverActive = false
 	end)
