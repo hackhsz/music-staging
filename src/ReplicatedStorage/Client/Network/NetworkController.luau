@@ -10,7 +10,7 @@ local RemoteContract = require(Shared.Network.RemoteContract)
 
 -- A remote event queued before anyone listens goes only to its first connection, so
 -- the join-time pushes are heard from Start and kept for whoever observes them later.
-local JOIN_PUSHES = { "ProfileSync", "LeaderboardData", "LeagueState", "OnboardingState", "StallState" }
+local JOIN_PUSHES = { "LeaderboardData", "LeagueState", "OnboardingState", "StallState" }
 
 local NetworkController = {}
 

@@ -48,6 +48,7 @@ local StagesController = require(Controllers:WaitForChild("StagesController"))
 local ShopController = require(Controllers:WaitForChild("ShopController"))
 local WardrobeController = require(Controllers:WaitForChild("WardrobeController"))
 local NetworkController = require(Network:WaitForChild("NetworkController"))
+local ClientProfile = require(Client:WaitForChild("Core"):WaitForChild("ClientProfile"))
 local Telemetry = require(Network:WaitForChild("Telemetry"))
 local FpsLog = require(Client:WaitForChild("Debug"):WaitForChild("FpsLog"))
 
@@ -60,6 +61,7 @@ function Main.Start()
 
 	local deviceMode = DeviceMode.detect()
 	NetworkController.Start()
+	ClientProfile.Start()
 
 	local boardView = BoardView.new()
 	local audio = AudioController.new()

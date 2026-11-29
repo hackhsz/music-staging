@@ -9,6 +9,7 @@ local CosmeticsCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("C
 local ShopCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("ShopCatalog"))
 local HUDController = require(Client.UI.HUDController)
 local NetworkController = require(Client.Network.NetworkController)
+local ClientProfile = require(Client.Core.ClientProfile)
 local Telemetry = require(Client.Network.Telemetry)
 
 local COMING_SOON_HINT = "COMING SOON - ROBUX SALES OPEN AT LAUNCH"
@@ -74,7 +75,7 @@ function ShopController.start(self: ShopController)
 	deps.hud.shop:bindItemActivated(function(entry)
 		self:_onItemActivated(entry)
 	end)
-	deps.network.Observe("ProfileSync", function(payload)
+	ClientProfile.Observe(function(payload)
 		self:_onProfileSync(payload)
 	end)
 	deps.network.On("PurchaseResult", function(payload)

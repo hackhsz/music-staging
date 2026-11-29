@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Client = ReplicatedStorage:WaitForChild("Client")
 local HUDController = require(Client.UI.HUDController)
 local NetworkController = require(Client.Network.NetworkController)
+local ClientProfile = require(Client.Core.ClientProfile)
 
 local STAGE_MODE = "StageChallenge"
 
@@ -37,7 +38,7 @@ function StagesController.start(self: StagesController)
 	local stages = deps.hud.stages
 	local panels = deps.hud.stagePanels
 
-	deps.network.Observe("ProfileSync", function(payload: any)
+	ClientProfile.Observe(function(payload: any)
 		if type(payload) == "table" then
 			self:_onSnapshot(payload.stages)
 		end

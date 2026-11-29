@@ -12,6 +12,7 @@ local ShopCatalog = require(Catalogs:WaitForChild("ShopCatalog"))
 local WeekCatalog = require(Catalogs:WaitForChild("WeekCatalog"))
 local HUDController = require(Client.UI.HUDController)
 local NetworkController = require(Client.Network.NetworkController)
+local ClientProfile = require(Client.Core.ClientProfile)
 local WeekPanel = require(Client.UI.Screens.WeekPanel)
 
 local COIN_ICON = "rbxassetid://90381087302472"
@@ -352,7 +353,7 @@ function WeekController.start(self: WeekController)
 		end
 	end)
 
-	deps.network.Observe("ProfileSync", function(payload: any)
+	ClientProfile.Observe(function(payload: any)
 		if type(payload) ~= "table" then
 			return
 		end

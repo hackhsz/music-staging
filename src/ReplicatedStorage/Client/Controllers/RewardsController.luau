@@ -9,6 +9,7 @@ local TimeRewards = require(Catalogs:WaitForChild("TimeRewards"))
 local HUDController = require(Client.UI.HUDController)
 local RewardsPanel = require(Client.UI.Screens.RewardsPanel)
 local NetworkController = require(Client.Network.NetworkController)
+local ClientProfile = require(Client.Core.ClientProfile)
 local Telemetry = require(Client.Network.Telemetry)
 
 -- Once a second while the window is open, so the countdowns tick; slower behind it,
@@ -81,7 +82,7 @@ function RewardsController.start(self: RewardsController)
 		Telemetry.track("time_reward_requested", giftId)
 	end)
 
-	deps.network.Observe("ProfileSync", function(payload)
+	ClientProfile.Observe(function(payload)
 		if type(payload) ~= "table" or type(payload.timeRewards) ~= "table" then
 			return
 		end

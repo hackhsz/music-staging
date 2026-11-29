@@ -10,6 +10,7 @@ local SocialRewards = require(Catalogs:WaitForChild("SocialRewards"))
 local CommunityPanel = require(Client.UI.Screens.CommunityPanel)
 local HUDController = require(Client.UI.HUDController)
 local NetworkController = require(Client.Network.NetworkController)
+local ClientProfile = require(Client.Core.ClientProfile)
 local Telemetry = require(Client.Network.Telemetry)
 
 local GIFT_ITEM_ID = "daily-lightstick-glow"
@@ -69,7 +70,7 @@ function CommunityController.start(self: CommunityController)
 		end
 	end)
 
-	deps.network.Observe("ProfileSync", function(payload)
+	ClientProfile.Observe(function(payload)
 		if type(payload) ~= "table" then
 			return
 		end

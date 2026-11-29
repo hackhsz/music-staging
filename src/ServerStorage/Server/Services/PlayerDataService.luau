@@ -1,10 +1,13 @@
 local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local AbilityCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("AbilityCatalog"))
 local OnboardingCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("OnboardingCatalog"))
 local DataStoreRetry = require(script.Parent.DataStoreRetry)
+local ProfileStore = require(ServerStorage:WaitForChild("Server").Packages.ProfileStore)
 
 local PlayerDataService = {}
 PlayerDataService.__index = PlayerDataService
@@ -16,6 +19,13 @@ local ONBOARDING_SCHEMA_VERSION = 3
 -- player's progress there folds into this profile once, the first time they load.
 local LEGACY_PROGRESSION_STORE = "DDSProgression"
 local LEGACY_SHOP_STORE = "DDSShop"
+-- Profiles live in a session-locked ProfileStore. The store before it held raw tables
+-- under the same keys; each player's copy there is brought over once, on their first
+-- session here.
+local PROFILE_STORE = "DanceDanceStepProfiles"
+local V1_STORE = "DanceDanceStepProfilesV1"
+local KICK_LOAD_FAILED = "Your progress could not be loaded. Please rejoin in a moment."
+local KICK_SESSION_ENDED = "Your progress was opened on another server. Please rejoin."
 local MAX_RETRIES = 4
 local RETRY_OPTIONS: DataStoreRetry.Options = {
 	attempts = MAX_RETRIES,
@@ -139,11 +149,15 @@ local function mergeDefaults(profile, defaults)
 end
 
 function PlayerDataService.new()
+	local store = ProfileStore.New(PROFILE_STORE, DEFAULT_PROFILE)
+
 	return setmetatable({
-		store = DataStoreService:GetDataStore("DanceDanceStepProfilesV1"),
+		-- Studio keeps play tests on a fresh profile: the mock store never touches a DataStore.
+		store = if RunService:IsStudio() then store.Mock else store,
 		profiles = {},
+		sessions = {},
+		sessionEnds = {},
 		dirty = {},
-		saveFailures = {},
 	}, PlayerDataService)
 end
 
@@ -203,27 +217,76 @@ function PlayerDataService:retryDataStore(requestType: Enum.DataStoreRequestType
 	return ok, result
 end
 
-function PlayerDataService:load(player: Player)
-	local key = tostring(player.UserId)
-	local profile = nil
+-- Replaces the session's data with the player's profile from the old store, once. A
+-- failed read leaves the flag unset, and the caller ends the session, so a later join
+-- tries again rather than playing on and having the import overwrite that progress.
+function PlayerDataService:_importV1(player: Player, data: any): boolean
+	if data.v1Imported == true then
+		return true
+	end
 
-	if not RunService:IsStudio() then
-		local ok, result = self:retryDataStore(Enum.DataStoreRequestType.GetAsync, function()
-			return self.store:GetAsync(key)
-		end)
+	local ok, result = self:retryDataStore(Enum.DataStoreRequestType.GetAsync, function()
+		return DataStoreService:GetDataStore(V1_STORE):GetAsync(tostring(player.UserId))
+	end)
 
-		if ok and type(result) == "table" then
-			profile = result
+	if not ok then
+		return false
+	end
+
+	if type(result) == "table" then
+		table.clear(data)
+
+		for key, value in result do
+			data[key] = value
 		end
 	end
 
-	if profile == nil then
-		profile = self:getDefaultProfile()
+	data.v1Imported = true
+
+	return true
+end
+
+function PlayerDataService:load(player: Player)
+	local session = self.store:StartSessionAsync(tostring(player.UserId), {
+		Cancel = function()
+			return player.Parent ~= Players
+		end,
+	})
+
+	if session == nil then
+		if player.Parent == Players then
+			player:Kick(KICK_LOAD_FAILED)
+		end
+
+		return nil
 	end
 
-	self.profiles[player] = self:migrate(profile)
+	if player.Parent ~= Players then
+		session:EndSession()
+		return nil
+	end
+
+	if not RunService:IsStudio() and not self:_importV1(player, session.Data) then
+		session:EndSession()
+		player:Kick(KICK_LOAD_FAILED)
+		return nil
+	end
+
+	session:AddUserId(player.UserId)
+	self.sessionEnds[player] = session.OnSessionEnd:Connect(function()
+		self.sessions[player] = nil
+		self.sessionEnds[player] = nil
+		self.profiles[player] = nil
+		self.dirty[player] = nil
+
+		if player.Parent == Players then
+			player:Kick(KICK_SESSION_ENDED)
+		end
+	end)
+
+	self.sessions[player] = session
+	self.profiles[player] = self:migrate(session.Data)
 	self.dirty[player] = false
-	self.saveFailures[player] = 0
 
 	if not RunService:IsStudio() then
 		self:_importLegacy(player, self.profiles[player])
@@ -275,61 +338,53 @@ function PlayerDataService:get(player: Player)
 	return self.profiles[player]
 end
 
+-- ProfileStore saves every session on its own timer; dirty only marks a session for the
+-- sooner save that Backend's autosave and the purchase paths ask for.
 function PlayerDataService:markDirty(player: Player)
 	if self.profiles[player] ~= nil then
 		self.dirty[player] = true
 	end
 end
 
--- force writes even when the profile looks clean: an autosave already in flight clears the dirty
--- flag when it lands, though its write may have been taken before the newest change.
 function PlayerDataService:save(player: Player, force: boolean?)
-	local profile = self.profiles[player]
+	local session = self.sessions[player]
 
-	if profile == nil or (not self.dirty[player] and not force) then
+	if session == nil or (not self.dirty[player] and not force) then
 		return true
 	end
 
-	if RunService:IsStudio() then
-		self.dirty[player] = false
-		return true
-	end
+	self.dirty[player] = false
+	session:Save()
 
-	local ok = self:retryDataStore(Enum.DataStoreRequestType.SetIncrementAsync, function()
-		self.store:UpdateAsync(tostring(player.UserId), function(previous)
-			local nextProfile = self:migrate(type(previous) == "table" and previous or {})
-			mergeDefaults(profile, nextProfile)
-			profile.schemaVersion = CURRENT_SCHEMA_VERSION
-
-			return profile
-		end)
-	end)
-
-	if ok then
-		self.dirty[player] = false
-		self.saveFailures[player] = 0
-	else
-		self.saveFailures[player] = (self.saveFailures[player] or 0) + 1
-	end
-
-	return ok
+	return true
 end
 
 function PlayerDataService:saveAll()
-	local ok = true
-
-	for player in self.profiles do
-		ok = self:save(player) and ok
+	for player in self.sessions do
+		self:save(player)
 	end
 
-	return ok
+	return true
 end
 
+-- Ending the session saves the profile and releases its lock for the next server.
 function PlayerDataService:release(player: Player)
-	self:save(player)
+	local session = self.sessions[player]
+	local sessionEnd = self.sessionEnds[player]
+
+	self.sessions[player] = nil
+	self.sessionEnds[player] = nil
 	self.profiles[player] = nil
 	self.dirty[player] = nil
-	self.saveFailures[player] = nil
+
+	-- A session this server ends itself is not one taken by another server.
+	if sessionEnd ~= nil then
+		sessionEnd:Disconnect()
+	end
+
+	if session ~= nil and session:IsActive() then
+		session:EndSession()
+	end
 end
 
 return PlayerDataService

@@ -8,6 +8,7 @@ local CosmeticsCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("C
 local OnboardingCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("OnboardingCatalog"))
 local TutorialChart = require(Shared:WaitForChild("Music"):WaitForChild("TutorialChart"))
 local NetworkController = require(Client.Network.NetworkController)
+local ClientProfile = require(Client.Core.ClientProfile)
 local Telemetry = require(Client.Network.Telemetry)
 
 -- Set by the loading screen (ReplicatedFirst) once it has faded out.
@@ -104,7 +105,7 @@ function OnboardingController.start(self: OnboardingController)
 	deps.network.Observe("OnboardingState", function(payload)
 		self:_onState(payload)
 	end)
-	deps.network.Observe("ProfileSync", function(payload)
+	ClientProfile.Observe(function(payload)
 		self.profile = payload
 	end)
 

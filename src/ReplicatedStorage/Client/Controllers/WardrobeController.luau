@@ -7,6 +7,7 @@ local CosmeticsCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitFo
 local HUDController = require(Client.UI.HUDController)
 local WardrobePanel = require(Client.UI.Screens.WardrobePanel)
 local NetworkController = require(Client.Network.NetworkController)
+local ClientProfile = require(Client.Core.ClientProfile)
 local Telemetry = require(Client.Network.Telemetry)
 
 type Deps = {
@@ -56,7 +57,7 @@ function WardrobeController.start(self: WardrobeController)
 	wardrobe:bindShop(function()
 		deps.openShop()
 	end)
-	deps.network.Observe("ProfileSync", function(payload)
+	ClientProfile.Observe(function(payload)
 		self:_onProfile(payload)
 	end)
 end

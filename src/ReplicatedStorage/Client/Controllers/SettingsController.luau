@@ -8,6 +8,7 @@ local SoundGroups = require(Client.Audio.SoundGroups)
 local InputController = require(Client.Input.InputController)
 local StageLighting = require(Client.World.StageLighting)
 local NetworkController = require(Client.Network.NetworkController)
+local ClientProfile = require(Client.Core.ClientProfile)
 
 -- A slider sends once the player stops dragging, not on every step of it.
 local SAVE_DELAY_SECONDS = 0.4
@@ -61,7 +62,7 @@ function SettingsController.start(self: SettingsController)
 	deps.hud.settings:bindReset(function(section: string)
 		self:resetSection(section)
 	end)
-	deps.network.Observe("ProfileSync", function(payload)
+	ClientProfile.Observe(function(payload)
 		-- Only the first sync: later ones would undo a change still on its way.
 		if not self.loaded and type(payload) == "table" and type(payload.settings) == "table" then
 			self.loaded = true

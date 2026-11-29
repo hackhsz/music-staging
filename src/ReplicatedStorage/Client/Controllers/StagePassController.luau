@@ -7,6 +7,7 @@ local Client = ReplicatedStorage:WaitForChild("Client")
 local ShopCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("ShopCatalog"))
 local HUDController = require(Client.UI.HUDController)
 local NetworkController = require(Client.Network.NetworkController)
+local ClientProfile = require(Client.Core.ClientProfile)
 
 local PASS_OFFER_ID = "stage-pass"
 local READY = "ready"
@@ -69,7 +70,7 @@ function StagePassController.start(self: StagePassController)
 	hud.stagePass:bindClaim(function(tier, row)
 		network.Send("ClaimPassTier", { tier = tier, row = row })
 	end)
-	network.Observe("ProfileSync", function(payload)
+	ClientProfile.Observe(function(payload)
 		if type(payload) == "table" then
 			hud.stagePass:update(payload.stagePass)
 			hud.menu:setPassReady(hasReadyTier(payload.stagePass))

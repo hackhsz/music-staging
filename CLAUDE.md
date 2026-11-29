@@ -99,7 +99,8 @@ src/
     Inits/BootLog                  a boot log line
     Inits/World/                   the island's tagged props: photo-pose flowers, star flashes, sparks, teleport doors
     Services/                      classes constructed with .new(), not singletons
-      PlayerDataService            DataStore profiles, schema migration, autosave
+      PlayerDataService            profiles on ProfileStore (session-locked), schema migration, the old-store import
+      ProfileViewService           replicates each player's profile view through Replica, changed keys only
       RewardService                song payouts, achievements, XP, daily challenges, the play-time gifts
       InventoryService             cosmetic purchase and equip
       LeaderboardService           OrderedDataStore boards, weekly rotation
@@ -114,6 +115,7 @@ src/
   ReplicatedStorage/Client/        client-only modules, started by the Client entry script
     Inits/Priority/CoreInit        turns the local character's spawns into Network/Signals (runs first)
     Inits/Main                     wiring only: builds the views and controllers, hands each its deps, starts them
+    Core/                          a client Core per system, the client's view of it: ClientProfile (the profile view)
     Inits/StageBlockoutRenderer    binds Workspace.Arena and keeps it on the beat
     Inits/FarVFXCuller  FallGuard  Bouncy    distance culling of StreamedVFX, the fall reset, bouncy pads
     Inits/PropMotion               spins and bobs PropMotion-tagged props (SpinSpeed, SpinWorld, BobHeight, BobSpeed) while near and on screen
@@ -285,13 +287,23 @@ under `src/`.
 
 ### Data
 
-- `PlayerDataService` wraps `DataStoreService` directly. The store is `DanceDanceStepProfilesV1`.
+- `PlayerDataService` keeps each profile in a session-locked ProfileStore session (store
+  `DanceDanceStepProfiles`), so two servers never hold the same player's data. A player whose session
+  can't start, or whose session another server takes, is kicked with a message rather than playing
+  on unsaved. On a player's first session their profile from the old raw store,
+  `DanceDanceStepProfilesV1`, replaces the fresh one once (`v1Imported`); a failed read kicks and
+  retries on the next join, so the import can never overwrite newer progress.
 - The schema is `DEFAULT_PROFILE` at the top of that file, with `CURRENT_SCHEMA_VERSION`. Add a key
   by adding it there with a default; `mergeDefaults` backfills it into existing profiles on load.
   Never rename or remove a saved key without a migration in `migrate`.
-- `:get(player)` returns the live table. Mutate it, then call `:markDirty(player)`. Saves are
-  batched: every 60 s, on leave, and on `BindToClose`.
-- **In Studio, loads and saves are skipped** so play tests start from a fresh default profile.
+- `:get(player)` returns the live table. Mutate it, then call `:markDirty(player)`. ProfileStore saves
+  every session on its own timer and when the session ends on leave; dirty sessions are also saved
+  every 60 s, and `:save(player)` forces one after a purchase.
+- **The client never gets the raw profile.** `Backend.syncProfile` builds a view of it and
+  `ProfileViewService` replicates that view through Replica, sending only the top-level keys that
+  changed. On the client, `Core/ClientProfile.Observe(fn)` hands a reader the whole view now and after
+  each change (a fresh copy, at most once a frame).
+- **In Studio, ProfileStore runs on its in-memory mock** so play tests start from a fresh default profile.
   Leaderboards fall back to in-memory boards for the same reason. Test persistence in a real server.
 - Match state is never saved. Score, combo, life, hype, Fever and the step cursor live in the
   `sessions` table in `RhythmService` and are dropped when the run ends.

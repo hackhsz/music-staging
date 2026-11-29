@@ -32,6 +32,7 @@ local PodiumService = require(Services:WaitForChild("PodiumService"))
 local FunnelService = require(Services:WaitForChild("FunnelService"))
 local OnboardingService = require(Services:WaitForChild("OnboardingService"))
 local StallService = require(Services:WaitForChild("StallService"))
+local ProfileViewService = require(Services:WaitForChild("ProfileViewService"))
 
 
 local playerDataService = PlayerDataService.new()
@@ -48,6 +49,7 @@ local podiumService = PodiumService.new()
 local codeService = CodeService.new(playerDataService)
 local funnelService = FunnelService.new(playerDataService)
 local stallService = StallService.new(playerDataService)
+local profileViewService = ProfileViewService.new()
 local AUTOSAVE_INTERVAL_SECONDS = 60
 local LEADERBOARD_REFRESH_SECONDS = 60
 local leaderboardSnapshot = nil
@@ -72,6 +74,7 @@ Backend.Funnels = funnelService
 Backend.Onboarding = onboardingService
 Backend.Stalls = stallService
 Backend.Purchases = purchaseService
+Backend.ProfileView = profileViewService
 
 -- RhythmService replaces this once it starts; it alone knows who is mid-run.
 function Backend.isInRun(_player: Player): boolean
@@ -156,7 +159,7 @@ function Backend.syncProfile(player: Player)
 	refreshArena(player)
 
 	if snapshot ~= nil then
-		NetworkController.SendTo(player, "ProfileSync", snapshot)
+		profileViewService:push(player, snapshot)
 	end
 
 	leaderstatsService:refresh(player)
@@ -341,6 +344,7 @@ function BackendInit.Start()
 		leaderstatsService:clear(player)
 		rewardService:clear(player)
 		leagueService:clear(player)
+		profileViewService:clear(player)
 		playerDataService:release(player)
 	end)
 

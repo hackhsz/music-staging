@@ -9,6 +9,7 @@ local CosmeticsCatalog = require(Catalogs:WaitForChild("CosmeticsCatalog"))
 local HUDController = require(Client.UI.HUDController)
 local QuestsPanel = require(Client.UI.Screens.QuestsPanel)
 local NetworkController = require(Client.Network.NetworkController)
+local ClientProfile = require(Client.Core.ClientProfile)
 
 local SECONDS_PER_DAY = 86400
 local RESET_REFRESH_SECONDS = 30
@@ -68,7 +69,7 @@ function QuestController.start(self: QuestController)
 	hud.quests:bindClaim(function(questId: string)
 		network.Send("ClaimReward", { rewardId = DAILY_REWARD_PREFIX .. questId })
 	end)
-	network.Observe("ProfileSync", function(payload)
+	ClientProfile.Observe(function(payload)
 		self:_onProfile(payload)
 	end)
 
