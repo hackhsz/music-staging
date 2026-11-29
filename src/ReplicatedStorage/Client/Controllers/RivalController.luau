@@ -3,16 +3,17 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Client = ReplicatedStorage:WaitForChild("Client")
 local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
 local Ease = require(Shared:WaitForChild("Utility"):WaitForChild("Ease"))
 local Scoring = require(Shared:WaitForChild("Core"):WaitForChild("Scoring"))
 local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
-local AvatarReactionController = require(script.Parent.Parent.Dance.AvatarReactionController)
-local DanceRig = require(script.Parent.Parent.Dance.DanceRig)
-local PadDanceMoves = require(script.Parent.Parent.Dance.PadDanceMoves)
-local RivalFloor = require(script.Parent.Parent.Floor.RivalFloor)
-local RivalPortrait = require(script.Parent.Parent.UI.Screens.RivalPortrait)
-local UiKit = require(script.Parent.Parent.UI.UiKit)
+local AvatarReactionController = require(Client.Dance.AvatarReactionController)
+local DanceRig = require(Client.Dance.DanceRig)
+local PadDanceMoves = require(Client.Dance.PadDanceMoves)
+local RivalFloor = require(Client.Floor.RivalFloor)
+local RivalPortrait = require(Client.UI.Screens.RivalPortrait)
+local UiKit = require(Client.UI.UiKit)
 
 -- Far enough out to clear the stage deck around the player's floor, raised so the
 -- rival's podium reads as a stage of its own, and set back toward the stage so the

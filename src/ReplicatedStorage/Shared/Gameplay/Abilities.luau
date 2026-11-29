@@ -1,5 +1,8 @@
 --!strict
-local AbilityCatalog = require(script.Parent.Parent.Catalogs.AbilityCatalog)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local AbilityCatalog = require(Shared.Catalogs.AbilityCatalog)
 
 type Ability = AbilityCatalog.Ability
 

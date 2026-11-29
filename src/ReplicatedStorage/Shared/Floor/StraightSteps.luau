@@ -1,5 +1,8 @@
 --!strict
-local SongSchema = require(script.Parent.Parent.Music.SongSchema)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SongSchema = require(Shared.Music.SongSchema)
 
 local StraightSteps = {}
 

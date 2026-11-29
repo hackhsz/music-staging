@@ -1,10 +1,12 @@
 --!strict
 local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local MenuAmbience = require(script.Parent.Parent.MenuAmbience)
-local MenuLife = require(script.Parent.Parent.MenuLife)
-local PanelMotion = require(script.Parent.Parent.PanelMotion)
-local UiKit = require(script.Parent.Parent.UiKit)
+local Client = ReplicatedStorage:WaitForChild("Client")
+local MenuAmbience = require(Client.UI.MenuAmbience)
+local MenuLife = require(Client.UI.MenuLife)
+local PanelMotion = require(Client.UI.PanelMotion)
+local UiKit = require(Client.UI.UiKit)
 
 local STAGE_MODE = "StageChallenge"
 local FREE_MODE = "FreePlay"

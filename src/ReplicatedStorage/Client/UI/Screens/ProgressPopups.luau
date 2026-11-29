@@ -1,7 +1,9 @@
 --!strict
 local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local UiKit = require(script.Parent.Parent.UiKit)
+local Client = ReplicatedStorage:WaitForChild("Client")
+local UiKit = require(Client.UI.UiKit)
 
 local TOAST_SLIDE_SECONDS = 0.25
 local TOAST_HOLD_SECONDS = 2.5

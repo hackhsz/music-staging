@@ -1,8 +1,10 @@
 --!strict
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Client = ReplicatedStorage:WaitForChild("Client")
 local PadHud = require(script.Parent.PadHud)
-local UiKit = require(script.Parent.Parent.UiKit)
+local UiKit = require(Client.UI.UiKit)
 
 -- The highway's top bar, after Friday Night Funkin's: a time bar with the
 -- song's clock, and in a 1v1 the tug-of-war bar under it, where the split

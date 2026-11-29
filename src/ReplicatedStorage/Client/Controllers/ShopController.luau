@@ -4,11 +4,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Client = ReplicatedStorage:WaitForChild("Client")
 local CosmeticsCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
 local ShopCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("ShopCatalog"))
-local HUDController = require(script.Parent.Parent.UI.HUDController)
-local Remotes = require(script.Parent.Parent.Net.Remotes)
-local Telemetry = require(script.Parent.Parent.Net.Telemetry)
+local HUDController = require(Client.UI.HUDController)
+local Remotes = require(Client.Network.Remotes)
+local Telemetry = require(Client.Network.Telemetry)
 
 local COMING_SOON_HINT = "COMING SOON - ROBUX SALES OPEN AT LAUNCH"
 local SET_ROAD_DONE = "SET COMPLETE"

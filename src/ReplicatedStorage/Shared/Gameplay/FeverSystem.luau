@@ -1,4 +1,7 @@
-local Timing = require(script.Parent.Parent.Core.Timing)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Timing = require(Shared.Core.Timing)
 
 local FeverSystem = {}
 

@@ -5,10 +5,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Client = ReplicatedStorage:WaitForChild("Client")
 local Ease = require(Shared:WaitForChild("Utility"):WaitForChild("Ease"))
 local HighwayLanes = require(Shared:WaitForChild("Gameplay"):WaitForChild("HighwayLanes"))
 local HudContract = require(Shared:WaitForChild("Configurations"):WaitForChild("HudContract"))
-local UiKit = require(script.Parent.Parent.UiKit)
+local UiKit = require(Client.UI.UiKit)
 
 -- Where notes enter, as a fraction of the screen's height, unless a HUD panel
 -- above the lanes reaches lower; then they start just under it.

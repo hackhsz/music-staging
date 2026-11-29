@@ -1,10 +1,11 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Client = ReplicatedStorage:WaitForChild("Client")
 local AbilityCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("AbilityCatalog"))
-local TweenSlots = require(script.Parent.Parent.TweenSlots)
-local UiKit = require(script.Parent.Parent.UiKit)
-local VisibleCullState = require(script.Parent.Parent.VisibleCullState)
+local TweenSlots = require(Client.UI.TweenSlots)
+local UiKit = require(Client.UI.UiKit)
+local VisibleCullState = require(Client.UI.VisibleCullState)
 
 local Colors = UiKit.Colors
 

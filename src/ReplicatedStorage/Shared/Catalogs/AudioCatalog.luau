@@ -1,4 +1,7 @@
-local RightsPolicy = require(script.Parent.Parent.Policies.RightsPolicy)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local RightsPolicy = require(Shared.Policies.RightsPolicy)
 
 local AudioCatalog = {}
 

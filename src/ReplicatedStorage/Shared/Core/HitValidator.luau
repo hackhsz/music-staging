@@ -1,4 +1,7 @@
-local Board = require(script.Parent.Parent.Floor.Board)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Board = require(Shared.Floor.Board)
 local Timing = require(script.Parent.Timing)
 
 local HitValidator = {}

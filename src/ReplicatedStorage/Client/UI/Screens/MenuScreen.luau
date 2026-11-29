@@ -1,10 +1,12 @@
 --!strict
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local MenuAmbience = require(script.Parent.Parent.MenuAmbience)
-local MenuLife = require(script.Parent.Parent.MenuLife)
-local UiKit = require(script.Parent.Parent.UiKit)
+local Client = ReplicatedStorage:WaitForChild("Client")
+local MenuAmbience = require(Client.UI.MenuAmbience)
+local MenuLife = require(Client.UI.MenuLife)
+local UiKit = require(Client.UI.UiKit)
 
 local OPEN_SECONDS = 0.36
 local OPEN_FROM = UDim2.fromScale(0, 0.1)

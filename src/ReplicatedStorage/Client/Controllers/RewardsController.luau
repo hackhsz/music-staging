@@ -3,12 +3,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Catalogs = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs")
+local Client = ReplicatedStorage:WaitForChild("Client")
 local CosmeticsCatalog = require(Catalogs:WaitForChild("CosmeticsCatalog"))
 local TimeRewards = require(Catalogs:WaitForChild("TimeRewards"))
-local HUDController = require(script.Parent.Parent.UI.HUDController)
-local RewardsPanel = require(script.Parent.Parent.UI.Screens.RewardsPanel)
-local Remotes = require(script.Parent.Parent.Net.Remotes)
-local Telemetry = require(script.Parent.Parent.Net.Telemetry)
+local HUDController = require(Client.UI.HUDController)
+local RewardsPanel = require(Client.UI.Screens.RewardsPanel)
+local Remotes = require(Client.Network.Remotes)
+local Telemetry = require(Client.Network.Telemetry)
 
 -- Once a second while the window is open, so the countdowns tick; slower behind it,
 -- only for the lobby button's dot.

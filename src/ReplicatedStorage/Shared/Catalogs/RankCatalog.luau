@@ -1,5 +1,8 @@
 --!strict
-local ScoreSummary = require(script.Parent.Parent.Core.ScoreSummary)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ScoreSummary = require(Shared.Core.ScoreSummary)
 
 export type SetChart = { chartId: string, songTitle: string, difficulty: string }
 export type RankUp = { chartId: string, songTitle: string, difficulty: string, grade: string, challenger: string }

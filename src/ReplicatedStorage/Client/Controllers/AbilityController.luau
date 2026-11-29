@@ -2,10 +2,11 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Client = ReplicatedStorage:WaitForChild("Client")
 local AbilityCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("AbilityCatalog"))
-local HUDController = require(script.Parent.Parent.UI.HUDController)
-local Remotes = require(script.Parent.Parent.Net.Remotes)
-local Telemetry = require(script.Parent.Parent.Net.Telemetry)
+local HUDController = require(Client.UI.HUDController)
+local Remotes = require(Client.Network.Remotes)
+local Telemetry = require(Client.Network.Telemetry)
 local RunController = require(script.Parent.RunController)
 
 type Deps = {

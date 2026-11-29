@@ -1,7 +1,10 @@
 --!strict
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Client = ReplicatedStorage:WaitForChild("Client")
 local MenuScreen = require(script.Parent.MenuScreen)
-local UiKit = require(script.Parent.Parent.UiKit)
+local UiKit = require(Client.UI.UiKit)
 
 local WINDOW = "rewards"
 local OK_COLOR = Color3.fromRGB(120, 235, 150)

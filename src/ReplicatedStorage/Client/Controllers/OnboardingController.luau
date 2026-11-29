@@ -3,11 +3,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Client = ReplicatedStorage:WaitForChild("Client")
 local CosmeticsCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
 local OnboardingCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("OnboardingCatalog"))
 local TutorialChart = require(Shared:WaitForChild("Music"):WaitForChild("TutorialChart"))
-local Remotes = require(script.Parent.Parent.Net.Remotes)
-local Telemetry = require(script.Parent.Parent.Net.Telemetry)
+local Remotes = require(Client.Network.Remotes)
+local Telemetry = require(Client.Network.Telemetry)
 
 -- Set by the loading screen (ReplicatedFirst) once it has faded out.
 local LOADING_DONE_ATTRIBUTE = "LoadingDone"

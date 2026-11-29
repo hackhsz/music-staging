@@ -1,6 +1,9 @@
 --!strict
-local HUDController = require(script.Parent.Parent.UI.HUDController)
-local Remotes = require(script.Parent.Parent.Net.Remotes)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Client = ReplicatedStorage:WaitForChild("Client")
+local HUDController = require(Client.UI.HUDController)
+local Remotes = require(Client.Network.Remotes)
 
 local MAX_ACHIEVEMENT_TOASTS = 2
 local RANK_UP_SOUND = "cheerEnd"

@@ -1,9 +1,10 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Client = ReplicatedStorage:WaitForChild("Client")
 local CosmeticsCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
 local MenuScreen = require(script.Parent.MenuScreen)
-local UiKit = require(script.Parent.Parent.UiKit)
+local UiKit = require(Client.UI.UiKit)
 
 local WINDOW = "stagePass"
 local COIN_ICON = "rbxassetid://90381087302472"

@@ -1,6 +1,9 @@
 --!strict
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Client = ReplicatedStorage:WaitForChild("Client")
 local MenuScreen = require(script.Parent.MenuScreen)
-local UiKit = require(script.Parent.Parent.UiKit)
+local UiKit = require(Client.UI.UiKit)
 
 local WINDOW = "islands"
 local MAX_TABS = 2

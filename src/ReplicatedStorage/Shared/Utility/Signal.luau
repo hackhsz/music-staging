@@ -1,5 +1,8 @@
 --!strict
-local LemonSignal = require(script.Parent.Parent.Packages.LemonSignal)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local LemonSignal = require(Shared.Packages.LemonSignal)
 
 export type Signal<T...> = LemonSignal.Signal<T...>
 export type Connection<U...> = LemonSignal.Connection<U...>

@@ -1,6 +1,9 @@
 --!strict
-local PanelMotion = require(script.Parent.Parent.PanelMotion)
-local UiKit = require(script.Parent.Parent.UiKit)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Client = ReplicatedStorage:WaitForChild("Client")
+local PanelMotion = require(Client.UI.PanelMotion)
+local UiKit = require(Client.UI.UiKit)
 
 local MAX_ROADMAP_STAGES = 5
 local PORTRAIT_SPRITE = "Stage_Portrait"

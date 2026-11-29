@@ -1,7 +1,9 @@
 --!strict
 local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local UGCPolicy = require(script.Parent.Parent.Policies.UGCPolicy)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local UGCPolicy = require(Shared.Policies.UGCPolicy)
 
 -- The Runway Market's stalls. A player claims a free stall for as long as they are
 -- in the server and lists Roblox marketplace items they created; buyers pay through

@@ -3,6 +3,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Server = ServerStorage:WaitForChild("Server")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local RemoteContract = require(Shared:WaitForChild("Network"):WaitForChild("RemoteContract"))
@@ -23,7 +26,7 @@ local CoreRules = require(Shared:WaitForChild("Core"):WaitForChild("CoreRules"))
 local ArrivalLedger = require(Shared:WaitForChild("Core"):WaitForChild("ArrivalLedger"))
 local SongSchema = require(Shared:WaitForChild("Music"):WaitForChild("SongSchema"))
 
-local Services = script.Parent.Parent:WaitForChild("Services")
+local Services = Server:WaitForChild("Services")
 local RateLimiter = require(Services:WaitForChild("RateLimiter"))
 local AbilityService = require(Services:WaitForChild("AbilityService"))
 local BackendInit = require(script.Parent:WaitForChild("Backend"))

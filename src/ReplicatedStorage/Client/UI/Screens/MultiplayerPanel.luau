@@ -1,5 +1,8 @@
 --!strict
-local UiKit = require(script.Parent.Parent.UiKit)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Client = ReplicatedStorage:WaitForChild("Client")
+local UiKit = require(Client.UI.UiKit)
 
 local DEFAULT_STATUS = "SOLO / WAITING FOR PLAYER 2"
 -- With the run HUD up, the free gap on the left between the combo burst and

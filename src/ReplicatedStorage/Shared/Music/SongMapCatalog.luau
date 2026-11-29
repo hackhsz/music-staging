@@ -1,11 +1,14 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GeneratedDoYouReadMe = require(script.Parent.Songs.GeneratedDoYouReadMe)
 local GeneratedIDontWait = require(script.Parent.Songs.GeneratedIDontWait)
 local GeneratedJustALittleStatic = require(script.Parent.Songs.GeneratedJustALittleStatic)
 local GeneratedOurHearts = require(script.Parent.Songs.GeneratedOurHearts)
 local GeneratedUnderTheStarlight = require(script.Parent.Songs.GeneratedUnderTheStarlight)
 local SongSchema = require(script.Parent.SongSchema)
-local StraightSteps = require(script.Parent.Parent.Floor.StraightSteps)
-local Timing = require(script.Parent.Parent.Core.Timing)
+local StraightSteps = require(Shared.Floor.StraightSteps)
+local Timing = require(Shared.Core.Timing)
 local TutorialChart = require(script.Parent.TutorialChart)
 
 local SongMapCatalog = {}

@@ -141,7 +141,7 @@ src/
       Screens/                     RunHud, HintBar, SideMenu, MultiplayerPanel, SongSelectScreen,
                                    ResultsScreen, PauseOverlay, ShopPanel, SettingsPanel, StepPad, NoteHighway, SongBar, PadHud,
                                    RivalPortrait, AbilityBar, AbilityPicker, MenuScreen, ProgressPopups, StagesScreen, StagePanels
-    Net/                           Remotes (every remote, resolved once), Telemetry
+    Network/                       Remotes (every remote, resolved once), Telemetry
     Floor/                         BoardView (the dance floor: tile states, telegraph, timing ring, hit
                                    flashes; copies the authored Workspace.DanceFloor) and RivalFloor (the
                                    rival's ghost floor and bot)
@@ -194,9 +194,11 @@ don't introduce one without asking.
   skipped) and its `Start()` is spawned, so inits start concurrently and one that yields never holds
   up the rest. Module scope must never wait on something another init creates: the loader requires
   the inits one after another.
-- **Requires are instance lookups.** `require(Shared:WaitForChild("Timing"))` across roots,
-  `require(script.Parent.Timing)` between siblings. There is no require-by-string and no `@game/...`
-  alias in this project.
+- **Requires are absolute from a root, or between siblings.** A module names its root once
+  (`local Client = ReplicatedStorage:WaitForChild("Client")`, likewise `Shared` and `Server`) and
+  requires from it (`require(Client.UI.UiKit)`); siblings use `require(script.Parent.Timing)`. Never
+  walk ancestors with `script.Parent.Parent`: it encodes today's depth and breaks on the next move.
+  There is no require-by-string and no `@game/...` alias in this project.
 - **Services are classes.** `PlayerDataService.new()`, `RewardService.new(playerDataService)`.
   The `Backend` init constructs them once and holds them.
 - **Inits reach each other by require.** `RhythmService` gets the Backend through
@@ -277,7 +279,7 @@ down:
 - `UI/` draws state and reports taps. A screen never requires a controller, a remote or a game rule.
 - `Input/` turns devices into intents (a step, a tapped tile). It does not know what a step means.
 - `Controllers/` hold the logic and are the only place a remote is fired or listened to. Remotes come
-  from `Net/Remotes`; a controller never looks one up itself.
+  from `Network/Remotes`; a controller never looks one up itself.
 - The `Main` init builds everything and passes each controller what it needs. Add a controller by
   writing the module and wiring it there. Don't grow `Main` or `HUDController` with logic.
 

@@ -1,5 +1,8 @@
 --!strict
-local Loader = require(script.Parent.Parent.Packages.Loader)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Loader = require(Shared.Packages.Loader)
 local SafeLoader = require(script.Parent.SafeLoader)
 
 local Lifecycle = {}

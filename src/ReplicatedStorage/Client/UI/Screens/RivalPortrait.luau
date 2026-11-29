@@ -1,9 +1,11 @@
 --!strict
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local AvatarPuppet = require(script.Parent.Parent.AvatarPuppet)
+local Client = ReplicatedStorage:WaitForChild("Client")
+local AvatarPuppet = require(Client.UI.AvatarPuppet)
 local PadHud = require(script.Parent.PadHud)
-local UiKit = require(script.Parent.Parent.UiKit)
+local UiKit = require(Client.UI.UiKit)
 
 local Colors = UiKit.Colors
 

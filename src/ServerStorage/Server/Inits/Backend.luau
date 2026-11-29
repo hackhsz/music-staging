@@ -1,6 +1,9 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Server = ServerStorage:WaitForChild("Server")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local RemoteContract = require(Shared:WaitForChild("Network"):WaitForChild("RemoteContract"))
@@ -13,7 +16,7 @@ local RankCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("RankCa
 local DailyChallenges = require(Shared:WaitForChild("Catalogs"):WaitForChild("DailyChallenges"))
 local PlayerSettings = require(Shared:WaitForChild("Configurations"):WaitForChild("PlayerSettings"))
 
-local Services = script.Parent.Parent:WaitForChild("Services")
+local Services = Server:WaitForChild("Services")
 local PlayerDataService = require(Services:WaitForChild("PlayerDataService"))
 local RewardService = require(Services:WaitForChild("RewardService"))
 local PurchaseService = require(Services:WaitForChild("PurchaseService"))

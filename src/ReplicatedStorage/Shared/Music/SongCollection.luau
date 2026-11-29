@@ -1,9 +1,11 @@
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Shared = ReplicatedStorage:WaitForChild("Shared")
 local SongMapCatalog = require(script.Parent.SongMapCatalog)
-local LiveOpsPlan = require(script.Parent.Parent.Catalogs.LiveOpsPlan)
-local RankCatalog = require(script.Parent.Parent.Catalogs.RankCatalog)
+local LiveOpsPlan = require(Shared.Catalogs.LiveOpsPlan)
+local RankCatalog = require(Shared.Catalogs.RankCatalog)
 
 local STUDIO_UNLOCK_ATTRIBUTE = "UnlockAllCharts"
 

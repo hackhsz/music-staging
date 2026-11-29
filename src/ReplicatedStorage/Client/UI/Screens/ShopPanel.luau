@@ -2,11 +2,12 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Client = ReplicatedStorage:WaitForChild("Client")
 local CosmeticsCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
 local MenuScreen = require(script.Parent.MenuScreen)
 local ShopOffers = require(script.Parent.ShopOffers)
-local TryOnPreview = require(script.Parent.Parent.TryOnPreview)
-local UiKit = require(script.Parent.Parent.UiKit)
+local TryOnPreview = require(Client.UI.TryOnPreview)
+local UiKit = require(Client.UI.UiKit)
 
 local Colors = UiKit.Colors
 

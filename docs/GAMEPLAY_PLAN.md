@@ -61,7 +61,7 @@ Tests, multiplayer fixes, content and power-ups all depend on what a "step" mean
 ## 4. Current state (verify before relying on it)
 
 **Architecture.** Client is layered: `Client/UI` (screens, no remotes), `Client/Input`, `Client/Controllers`
-(Run, Lobby, Shop, Calibration, Floor; the only code touching remotes), `Client/Net` (`Remotes.luau` lists every
+(Run, Lobby, Shop, Calibration, Floor; the only code touching remotes), `Client/Network` (`Remotes.luau` lists every
 remote), `Client/World` (arena `build` and `bind`), `Client/Inits/Main` (wiring only). Server: `Inits/RhythmService`
 (the judge), `Services/MultiplayerService.luau`, `Inits/Backend`. See CLAUDE.md for the full layout.
 
@@ -177,7 +177,7 @@ checks it is plausible:
   - `Input/StepMover.luau`: add an `onStepLanded(coord, clock)` callback (it knows when each step ends).
   - `Controllers/RunController.luau`: send `ReportArrival` with the server-synced time.
   - Declare the remote in `Shared/Network/RemoteContract.luau` (rate limit about 20 per second) and add it to
-    `USED_EVENTS` in `Client/Net/Remotes.luau`. Add `coreMode` to the `StartSong` payload keys.
+    `USED_EVENTS` in `Client/Network/Remotes.luau`. Add `coreMode` to the `StartSong` payload keys.
   - `RhythmService.server.luau`: handler with the usual guards (rate limiter, then type check), plausibility
     band, per-player delay estimate. Guard against claims for steps that are not current.
 - [x] **A3. Judge dispatch.** In the plain-step branch of `processDueSteps`, call `CoreRules.grade` for the

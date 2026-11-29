@@ -2,11 +2,12 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Client = ReplicatedStorage:WaitForChild("Client")
 local PlayerSettings = require(Shared:WaitForChild("Configurations"):WaitForChild("PlayerSettings"))
-local SoundGroups = require(script.Parent.Parent.Audio.SoundGroups)
-local InputController = require(script.Parent.Parent.Input.InputController)
-local StageLighting = require(script.Parent.Parent.World.StageLighting)
-local Remotes = require(script.Parent.Parent.Net.Remotes)
+local SoundGroups = require(Client.Audio.SoundGroups)
+local InputController = require(Client.Input.InputController)
+local StageLighting = require(Client.World.StageLighting)
+local Remotes = require(Client.Network.Remotes)
 
 -- A slider sends once the player stops dragging, not on every step of it.
 local SAVE_DELAY_SECONDS = 0.4

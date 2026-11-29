@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Client = ReplicatedStorage:WaitForChild("Client")
 local DancePoses = require(Shared:WaitForChild("Avatar"):WaitForChild("DancePoses"))
 local AnimationPacks = require(Shared:WaitForChild("Catalogs"):WaitForChild("AnimationPacks"))
 local EmoteCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("EmoteCatalog"))
@@ -12,7 +13,7 @@ local InputStrategy = require(Shared:WaitForChild("Configurations"):WaitForChild
 local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 local DanceRig = require(script.Parent.DanceRig)
 local PadDanceMoves = require(script.Parent.PadDanceMoves)
-local StepMover = require(script.Parent.Parent.Input.StepMover)
+local StepMover = require(Client.Input.StepMover)
 
 type Pose = DancePoses.Pose
 

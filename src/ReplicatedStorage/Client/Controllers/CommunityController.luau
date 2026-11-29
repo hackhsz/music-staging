@@ -4,12 +4,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Catalogs = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs")
+local Client = ReplicatedStorage:WaitForChild("Client")
 local EasterEggs = require(Catalogs:WaitForChild("EasterEggs"))
 local SocialRewards = require(Catalogs:WaitForChild("SocialRewards"))
-local CommunityPanel = require(script.Parent.Parent.UI.Screens.CommunityPanel)
-local HUDController = require(script.Parent.Parent.UI.HUDController)
-local Remotes = require(script.Parent.Parent.Net.Remotes)
-local Telemetry = require(script.Parent.Parent.Net.Telemetry)
+local CommunityPanel = require(Client.UI.Screens.CommunityPanel)
+local HUDController = require(Client.UI.HUDController)
+local Remotes = require(Client.Network.Remotes)
+local Telemetry = require(Client.Network.Telemetry)
 
 local GIFT_ITEM_ID = "daily-lightstick-glow"
 local GIFT_REFRESH_SECONDS = 30

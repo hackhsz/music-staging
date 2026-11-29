@@ -1,11 +1,12 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Client = ReplicatedStorage:WaitForChild("Client")
 local Board = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Floor"):WaitForChild("Board"))
-local BoardView = require(script.Parent.Parent.Floor.BoardView)
-local StepMover = require(script.Parent.Parent.Input.StepMover)
-local Remotes = require(script.Parent.Parent.Net.Remotes)
-local RivalPortrait = require(script.Parent.Parent.UI.Screens.RivalPortrait)
+local BoardView = require(Client.Floor.BoardView)
+local StepMover = require(Client.Input.StepMover)
+local Remotes = require(Client.Network.Remotes)
+local RivalPortrait = require(Client.UI.Screens.RivalPortrait)
 
 local RIVAL_FOLDER_NAME = "DanceDanceStepRivalBoard"
 

@@ -1,8 +1,10 @@
 --!strict
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local UiKit = require(script.Parent.Parent.UiKit)
+local Client = ReplicatedStorage:WaitForChild("Client")
+local UiKit = require(Client.UI.UiKit)
 
 local DIFFICULTIES = { "easy", "normal", "hard", "expert" }
 local DIFFICULTY_LABELS: { [string]: string } = {

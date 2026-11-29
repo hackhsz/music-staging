@@ -1,14 +1,16 @@
 --!strict
 local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local GradeLine = require(script.Parent.Parent.GradeLine)
-local HudFx = require(script.Parent.Parent.HudFx)
-local HudWave = require(script.Parent.Parent.HudWave)
-local NeonPanel = require(script.Parent.Parent.NeonPanel)
-local TextStyles = require(script.Parent.Parent.TextStyles)
-local TweenSlots = require(script.Parent.Parent.TweenSlots)
-local UiKit = require(script.Parent.Parent.UiKit)
+local Client = ReplicatedStorage:WaitForChild("Client")
+local GradeLine = require(Client.UI.GradeLine)
+local HudFx = require(Client.UI.HudFx)
+local HudWave = require(Client.UI.HudWave)
+local NeonPanel = require(Client.UI.NeonPanel)
+local TextStyles = require(Client.UI.TextStyles)
+local TweenSlots = require(Client.UI.TweenSlots)
+local UiKit = require(Client.UI.UiKit)
 
 local Colors = UiKit.Colors
 local since = HudFx.since

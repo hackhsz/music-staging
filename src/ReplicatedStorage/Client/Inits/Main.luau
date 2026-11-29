@@ -1,10 +1,11 @@
 --!strict
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Client = script.Parent.Parent
+local Client = ReplicatedStorage:WaitForChild("Client")
 local Input = Client:WaitForChild("Input")
 local Controllers = Client:WaitForChild("Controllers")
-local Net = Client:WaitForChild("Net")
+local Network = Client:WaitForChild("Network")
 
 local BoardView = require(Client:WaitForChild("Floor"):WaitForChild("BoardView"))
 local AudioController = require(Client:WaitForChild("Audio"):WaitForChild("AudioController"))
@@ -46,8 +47,8 @@ local SettingsController = require(Controllers:WaitForChild("SettingsController"
 local StagesController = require(Controllers:WaitForChild("StagesController"))
 local ShopController = require(Controllers:WaitForChild("ShopController"))
 local WardrobeController = require(Controllers:WaitForChild("WardrobeController"))
-local Remotes = require(Net:WaitForChild("Remotes"))
-local Telemetry = require(Net:WaitForChild("Telemetry"))
+local Remotes = require(Network:WaitForChild("Remotes"))
+local Telemetry = require(Network:WaitForChild("Telemetry"))
 local FpsLog = require(Client:WaitForChild("Debug"):WaitForChild("FpsLog"))
 
 local Main = {}

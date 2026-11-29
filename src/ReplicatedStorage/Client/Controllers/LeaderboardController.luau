@@ -1,5 +1,8 @@
 --!strict
-local Remotes = require(script.Parent.Parent.Net.Remotes)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Client = ReplicatedStorage:WaitForChild("Client")
+local Remotes = require(Client.Network.Remotes)
 
 type Deps = {
 	remotes: any,

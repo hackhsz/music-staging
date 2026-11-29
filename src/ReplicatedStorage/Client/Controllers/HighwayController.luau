@@ -3,15 +3,16 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Client = ReplicatedStorage:WaitForChild("Client")
 local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
 local HighwayLanes = require(Shared:WaitForChild("Gameplay"):WaitForChild("HighwayLanes"))
 local TileState = require(Shared:WaitForChild("Floor"):WaitForChild("TileState"))
 local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
-local DanceAnimator = require(script.Parent.Parent.Dance.DanceAnimator)
-local InputController = require(script.Parent.Parent.Input.InputController)
-local StepMover = require(script.Parent.Parent.Input.StepMover)
-local Remotes = require(script.Parent.Parent.Net.Remotes)
-local NoteHighway = require(script.Parent.Parent.UI.Screens.NoteHighway)
+local DanceAnimator = require(Client.Dance.DanceAnimator)
+local InputController = require(Client.Input.InputController)
+local StepMover = require(Client.Input.StepMover)
+local Remotes = require(Client.Network.Remotes)
+local NoteHighway = require(Client.UI.Screens.NoteHighway)
 
 local FACE_AUDIENCE_DELAY_SECONDS = 0.2
 local BEATS_PER_BAR = 4

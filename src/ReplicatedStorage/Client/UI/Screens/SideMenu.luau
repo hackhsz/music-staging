@@ -3,9 +3,11 @@ local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Client = ReplicatedStorage:WaitForChild("Client")
 local MenuScreen = require(script.Parent.MenuScreen)
-local UiKit = require(script.Parent.Parent.UiKit)
+local UiKit = require(Client.UI.UiKit)
 
 local SLIDE_IN_SECONDS = 0.42
 local SLIDE_OUT_SECONDS = 0.22

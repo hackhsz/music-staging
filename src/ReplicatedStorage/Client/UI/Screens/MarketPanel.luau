@@ -1,10 +1,11 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Client = ReplicatedStorage:WaitForChild("Client")
 local UGCCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("UGCCatalog"))
-local CardGrid = require(script.Parent.Parent.CardGrid)
+local CardGrid = require(Client.UI.CardGrid)
 local MenuScreen = require(script.Parent.MenuScreen)
-local UiKit = require(script.Parent.Parent.UiKit)
+local UiKit = require(Client.UI.UiKit)
 
 local WINDOW = "market"
 local OFF_SALE_TEXT = "OFF SALE"

@@ -2,11 +2,12 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Client = ReplicatedStorage:WaitForChild("Client")
 local CosmeticsCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
-local HUDController = require(script.Parent.Parent.UI.HUDController)
-local WardrobePanel = require(script.Parent.Parent.UI.Screens.WardrobePanel)
-local Remotes = require(script.Parent.Parent.Net.Remotes)
-local Telemetry = require(script.Parent.Parent.Net.Telemetry)
+local HUDController = require(Client.UI.HUDController)
+local WardrobePanel = require(Client.UI.Screens.WardrobePanel)
+local Remotes = require(Client.Network.Remotes)
+local Telemetry = require(Client.Network.Telemetry)
 
 type Deps = {
 	remotes: Remotes.Remotes,

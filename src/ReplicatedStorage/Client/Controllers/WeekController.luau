@@ -5,13 +5,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SocialService = game:GetService("SocialService")
 
 local Catalogs = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs")
+local Client = ReplicatedStorage:WaitForChild("Client")
 local CosmeticsCatalog = require(Catalogs:WaitForChild("CosmeticsCatalog"))
 local LeagueCatalog = require(Catalogs:WaitForChild("LeagueCatalog"))
 local ShopCatalog = require(Catalogs:WaitForChild("ShopCatalog"))
 local WeekCatalog = require(Catalogs:WaitForChild("WeekCatalog"))
-local HUDController = require(script.Parent.Parent.UI.HUDController)
-local Remotes = require(script.Parent.Parent.Net.Remotes)
-local WeekPanel = require(script.Parent.Parent.UI.Screens.WeekPanel)
+local HUDController = require(Client.UI.HUDController)
+local Remotes = require(Client.Network.Remotes)
+local WeekPanel = require(Client.UI.Screens.WeekPanel)
 
 local COIN_ICON = "rbxassetid://90381087302472"
 local DAY_SECONDS = 86400

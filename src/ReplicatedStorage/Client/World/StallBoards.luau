@@ -2,9 +2,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Client = ReplicatedStorage:WaitForChild("Client")
 local UGCCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("UGCCatalog"))
-local MarketPanel = require(script.Parent.Parent.UI.Screens.MarketPanel)
-local UiKit = require(script.Parent.Parent.UI.UiKit)
+local MarketPanel = require(Client.UI.Screens.MarketPanel)
+local UiKit = require(Client.UI.UiKit)
 
 local BOARD_NAME = "StallBoard"
 local BOARD_SIZE = UDim2.fromOffset(320, 120)

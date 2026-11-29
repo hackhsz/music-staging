@@ -5,11 +5,13 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 
+local Client = ReplicatedStorage:WaitForChild("Client")
+
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
 local VFXCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("VFXCatalog"))
 local TileState = require(Shared:WaitForChild("Floor"):WaitForChild("TileState"))
-local StageLighting = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("StageLighting"))
+local StageLighting = require(Client:WaitForChild("World"):WaitForChild("StageLighting"))
 
 local VFXController = {}
 VFXController.__index = VFXController

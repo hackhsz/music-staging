@@ -2,13 +2,14 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Client = ReplicatedStorage:WaitForChild("Client")
 local UGCCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("UGCCatalog"))
-local HUDController = require(script.Parent.Parent.UI.HUDController)
-local MarketPanel = require(script.Parent.Parent.UI.Screens.MarketPanel)
-local Remotes = require(script.Parent.Parent.Net.Remotes)
-local Telemetry = require(script.Parent.Parent.Net.Telemetry)
-local UiKit = require(script.Parent.Parent.UI.UiKit)
-local StallBoards = require(script.Parent.Parent.World.StallBoards)
+local HUDController = require(Client.UI.HUDController)
+local MarketPanel = require(Client.UI.Screens.MarketPanel)
+local Remotes = require(Client.Network.Remotes)
+local Telemetry = require(Client.Network.Telemetry)
+local UiKit = require(Client.UI.UiKit)
+local StallBoards = require(Client.World.StallBoards)
 
 local THUMBNAIL = "rbxthumb://type=Asset&id=%d&w=150&h=150"
 

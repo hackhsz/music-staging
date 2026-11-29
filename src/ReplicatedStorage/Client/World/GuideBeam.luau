@@ -1,8 +1,10 @@
 --!strict
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local UiKit = require(script.Parent.Parent.UI.UiKit)
+local Client = ReplicatedStorage:WaitForChild("Client")
+local UiKit = require(Client.UI.UiKit)
 
 local MARKER_LIFT = Vector3.new(0, 7, 0)
 local MARKER_SIZE = UDim2.fromOffset(220, 70)

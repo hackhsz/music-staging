@@ -1,8 +1,10 @@
 --!strict
 local Players = game:GetService("Players");
 local Workspace = game:GetService("Workspace");
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Signal = require(script.Parent.Parent.Signal);
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Signal = require(Shared.Utility.Signal);
 
 export type Target = Vector3 | PVInstance | Attachment;
 export type Relative = "Camera" | "Character" | PVInstance | Attachment | () -> Vector3?;

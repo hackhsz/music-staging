@@ -4,10 +4,11 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Client = ReplicatedStorage:WaitForChild("Client")
 local IslandCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("IslandCatalog"))
-local HUDController = require(script.Parent.Parent.UI.HUDController)
-local IslandsPanel = require(script.Parent.Parent.UI.Screens.IslandsPanel)
-local Remotes = require(script.Parent.Parent.Net.Remotes)
+local HUDController = require(Client.UI.HUDController)
+local IslandsPanel = require(Client.UI.Screens.IslandsPanel)
+local Remotes = require(Client.Network.Remotes)
 
 local STATIONS_FOLDER = "Stations"
 local ANCHOR_NAME = "Anchor"

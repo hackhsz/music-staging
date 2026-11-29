@@ -3,11 +3,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Catalogs = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs")
+local Client = ReplicatedStorage:WaitForChild("Client")
 local AchievementCatalog = require(Catalogs:WaitForChild("AchievementCatalog"))
 local CosmeticsCatalog = require(Catalogs:WaitForChild("CosmeticsCatalog"))
-local HUDController = require(script.Parent.Parent.UI.HUDController)
-local QuestsPanel = require(script.Parent.Parent.UI.Screens.QuestsPanel)
-local Remotes = require(script.Parent.Parent.Net.Remotes)
+local HUDController = require(Client.UI.HUDController)
+local QuestsPanel = require(Client.UI.Screens.QuestsPanel)
+local Remotes = require(Client.Network.Remotes)
 
 local SECONDS_PER_DAY = 86400
 local RESET_REFRESH_SECONDS = 30

@@ -1,10 +1,12 @@
 --!strict
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Client = ReplicatedStorage:WaitForChild("Client")
 local PadHud = require(script.Parent.PadHud)
-local UiKit = require(script.Parent.Parent.UiKit)
-local VisibleCullState = require(script.Parent.Parent.VisibleCullState)
+local UiKit = require(Client.UI.UiKit)
+local VisibleCullState = require(Client.UI.VisibleCullState)
 
 local Colors = UiKit.Colors
 

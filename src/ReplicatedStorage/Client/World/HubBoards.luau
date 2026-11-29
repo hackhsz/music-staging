@@ -3,7 +3,8 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local UiKit = require(script.Parent.Parent.UI.UiKit)
+local Client = ReplicatedStorage:WaitForChild("Client")
+local UiKit = require(Client.UI.UiKit)
 
 local BOARD_TAG = "LeaderboardBoard"
 local ROWS_SHOWN = 10

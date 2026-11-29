@@ -7,14 +7,14 @@ local RemoteContract = require(Shared:WaitForChild("Network"):WaitForChild("Remo
 local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
 local CullingOptimizer = require(Shared:WaitForChild("Utility"):WaitForChild("CullingOptimizer"))
 local Stepper = require(Shared:WaitForChild("Utility"):WaitForChild("Stepper"))
-local Client = script.Parent.Parent
+local Client = ReplicatedStorage:WaitForChild("Client")
 local StageLighting = require(Client:WaitForChild("World"):WaitForChild("StageLighting"))
 local World = Client:WaitForChild("World")
 local Arena = require(World:WaitForChild("Arena"))
 local ArenaSkins = require(World:WaitForChild("ArenaSkins"))
 local StageCue = require(World:WaitForChild("StageCue"))
 local StreamedModel = require(World:WaitForChild("StreamedModel"))
-local Remotes = require(Client:WaitForChild("Net"):WaitForChild("Remotes"))
+local Remotes = require(Client:WaitForChild("Network"):WaitForChild("Remotes"))
 
 local IDLE_BEAT_SECONDS = 60 / 72
 local EXTERNAL_BEAT_TIMEOUT_SECONDS = 0.5

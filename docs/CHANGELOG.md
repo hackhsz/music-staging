@@ -25,6 +25,7 @@ place; until then everything sits under Unreleased.
 - `Shared/Packages` (Loader, LemonSignal) and `Shared/Utility` (Lifecycle, SafeLoader, Signal, Maid, Stepper, Solvers) replace `Shared/Util`.
 - `Client/Debug/FpsLog` prints frame-rate lines per state in Studio (`Workspace.FpsLog` turns it on or off) and `measure()` takes an A/B sample.
 - `default.project.json` keeps `SoundService.DefaultListenerLocation` on Camera, so a sync no longer resets it to Default.
+- Requires name their root (`Client`, `Shared`, `Server`) instead of walking up with `script.Parent.Parent`, and `Client/Net` is now `Client/Network`.
 - Every Shared module now sits in a folder: `Core` (timing, grading, the beat clock), `Gameplay`, `Floor`, `Music` (the song catalog, with the generated charts in `Music/Songs`), `Configurations`, `Avatar`, `Network` and `Utility`, beside `Catalogs` and `Policies`. The chart generators write to `Shared/Music/Songs`, and `push-to-studio.py`, `upload-ui-sprites.py` and `music/floor.py` point at the current client and server paths again.
 - Place assets are sorted: `ReplicatedStorage.Assets` holds Arenas, AnimationPacks, BurstVfx and UI (UIStyles, FadeGui). Unused cosmetics, effect templates and the three spare Workspace arenas wait in `ServerStorage.Misc`; the UI backups, the old Import menu and the DDS templates and remotes are in `ServerStorage.Archive`.
 

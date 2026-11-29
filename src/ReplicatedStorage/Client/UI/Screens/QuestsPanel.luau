@@ -1,7 +1,10 @@
 --!strict
-local MenuLife = require(script.Parent.Parent.MenuLife)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Client = ReplicatedStorage:WaitForChild("Client")
+local MenuLife = require(Client.UI.MenuLife)
 local MenuScreen = require(script.Parent.MenuScreen)
-local UiKit = require(script.Parent.Parent.UiKit)
+local UiKit = require(Client.UI.UiKit)
 
 local WINDOW = "quests"
 local TABS = { "Daily", "Achievements" }
