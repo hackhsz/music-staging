@@ -2090,12 +2090,8 @@ function RhythmService.Start()
 	end)
 
 	-- Backend may start after RhythmService, so its run check is handed over once it exists.
-	task.spawn(function()
-		while getBackend() == nil do
-			task.wait(0.5)
-		end
-
-		getBackend().isInRun = function(player: Player): boolean
+	BackendInit.Observe(function(backend: any)
+		backend.isInRun = function(player: Player): boolean
 			local state = sessions[player]
 
 			return state ~= nil and not state.completed
