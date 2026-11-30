@@ -87,14 +87,19 @@ src/
       Songs/                       the charts in the catalog, written by scripts/ and never by hand; for now
                                    Our Hearts, I Don't Wait, Under the Starlight, Just a Little Static and Do You Read Me
     Configurations/                PlayerSettings (every Settings window option; the server checks changes against it),
-                                   InputStrategy (per-device modes and input tunables), PerformanceBudget, HudContract
+                                   InputStrategy (per-device modes and input tunables), PerformanceBudget, HudContract,
+                                   Testers (who may run Cmdr commands in a live server)
     Avatar/                        CosmeticBuilds (how a cosmetic looks on a character, real avatar and try-on preview),
                                    DancePoses
     Catalogs/                      cosmetics, emotes, characters, stages, themes, audio, VFX, abilities
                                    (AbilityCatalog), achievements, economy, levels and the other content tables
     Policies/                      rights, UGC and monetization guardrails (see Rights, below)
   ServerStorage/Server/            server-only modules, never replicated
-    Packages/                      third-party code: ProfileStore (1.0.3), ReplicaServer
+    Packages/                      third-party code: ProfileStore (1.0.3), ReplicaServer, Cmdr (AB Testing Place's copy)
+    Cmdr/                          this game's Cmdr: GameHooks (Permissions: Studio or a tester), GameTypes (songId),
+                                   GameCommands (givecoins, unlocksong, playsong, setrank); each command is a
+                                   definition module and its <name>Server module, calling the same public methods
+    Inits/CmdrInit                 registers Cmdr's types, hooks and commands and stamps testers on join
     Network/Signals                the server's signal registry: every server event other modules listen to
     Network/NetworkController      the one listener for every ask (rate limit, payload check) and the one sender
     Inits/Priority/CoreInit        turns player join and leave and character spawns into Network/Signals (runs first)
@@ -131,6 +136,7 @@ src/
   ReplicatedStorage/Client/        client-only modules, started by the Client entry script
     Inits/Priority/CoreInit        turns the local character's spawns into Network/Signals (runs first)
     Inits/Priority/NetworkInit     starts NetworkController (the packet listeners) and ObjectScope
+    Inits/CmdrInit                 opens the F2 command panel for testers and in Studio
     Inits/Main                     wiring only: builds the views and controllers, hands each its deps, starts them
     Core/                          a client Core per system, the client's view of it: ClientProfile (the profile view),
                                    ClientRun (the local player's Run object: Get, Watch(field, fn), Changed)

@@ -406,6 +406,18 @@ function RunHarness.get(player: Player): any?
 	return sessions[player]
 end
 
+-- An operator's song (Cmdr's playsong): started whether or not it is unlocked, for the
+-- whole match when the player is in one.
+function RunHarness.startSong(player: Player, songId: string)
+	local players = getMatchPlayers(player)
+
+	if #players > 1 then
+		startMatchSong(players, songId)
+	else
+		startSession(player, songId)
+	end
+end
+
 RunHarness.restart = restart
 RunHarness.returnToHub = returnToHub
 RunHarness.setPaused = setPaused
