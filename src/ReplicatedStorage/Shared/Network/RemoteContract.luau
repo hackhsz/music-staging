@@ -279,13 +279,6 @@ RemoteContract.Events = {
 		},
 		rateLimitPerSecond = 4,
 	},
-	PauseState = {
-		name = "PauseState",
-		direction = "server_to_client",
-		payload = {
-			"paused",
-		},
-	},
 	RequestSong = {
 		name = "RequestSong",
 		direction = "client_to_server",

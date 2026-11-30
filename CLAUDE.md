@@ -12,8 +12,8 @@ solo.
 
 The design authority is [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md); the other documents under
 `docs/` serve it. Where a design document and the code disagree about something already built, the
-code wins and the document needs updating: the core loop lives in `Server/Inits/RhythmService.luau` and
-`Shared/Core/Timing.luau`. Where the code simply has no opinion yet, the plan decides.
+code wins and the document needs updating: the core loop lives in `Server/Controllers/RunController` (the
+judge) and `Shared/Core/Timing.luau`. Where the code simply has no opinion yet, the plan decides.
 
 The working title is Dance Dance Step, which is what the code logs and what the DataStore is named.
 Pitch material calls it *Encore*. Both stand until a final name is picked, so don't rename anything
@@ -65,7 +65,9 @@ src/
     Network/Packets                the ByteNet packets, which only ObjectScope's field writes use; Define declares
                                    one, Resolver flattens them into paths, Namespace builds them, Signals re-fires
                                    them on the client by path
-    Objects/                       replicated classes (ObjectScope), one folder per namespace: Testing.MockObject
+    Objects/                       replicated classes (ObjectScope), one folder per namespace: Run.RunObject (one
+                                   player's run: identity, score, combo, grades, life, hype, Fever, pause, abilities),
+                                   Testing.MockObject
     Core/                          the judge's rules, the same on server and client
       Timing                       judgement windows, difficulty profiles, stand-and-wait grading
       CoreRules                    the play modes and the grade each gives
@@ -97,10 +99,16 @@ src/
     Inits/Priority/CoreInit        turns player join and leave and character spawns into Network/Signals (runs first)
     Inits/Priority/NetworkInit     creates every RemoteEvent from RemoteContract, builds the ByteNet packets and
                                    starts ObjectScope
-    Inits/Doors/                   one per system (Shop, Rewards, Profile, Match, Market, World, Onboarding): binds
-                                   its asks on NetworkController once the Backend is wired
+    Inits/Doors/                   one per system (Shop, Rewards, Profile, Match, Market, World, Onboarding, Run):
+                                   binds its asks on NetworkController and hands each to its owner
     Inits/Backend                  wires the Services together; owns profile sync, purchases, emotes
-    Inits/RhythmService            the judge: sessions, beat heartbeat, anti-cheat, scoring
+    Inits/RunInit                  starts RunHarness
+    Harnesses/RunHarness           players and their runs: starts a song solo or for a match, pauses, ends a run on
+                                   leave, and steps every run's judge each Heartbeat
+    Controllers/RunController      one run: its state and its Run object (Sync writes the meters); beside it the
+                                   judge, split by job: Judge (the per-frame step), OnBeatJudge, HighwayJudge,
+                                   Inputs (run input), Verdicts (scoring a verdict, the end of a run), Audit
+                                   (position and anti-cheat), TimingOffsets, Context (what they share)
     Inits/FeatureRegistry          requires the catalog modules so they load and validate
     Inits/BootLog                  a boot log line
     Inits/World/                   the island's tagged props: photo-pose flowers, star flashes, sparks, teleport doors
@@ -113,7 +121,7 @@ src/
       MultiplayerService           queue, parties, matches, rematch
       CosmeticVisualsService       welds lightsticks, trails and auras to the character
       RateLimiter                  per-player, per-key request buckets
-      AbilityService               fires a run's abilities and applies them to its verdicts (for RhythmService)
+      AbilityService               fires a run's abilities and applies them to its verdicts (for RunController)
       StationService               in a hub place, the stations' Pick a Song prompts and the trip back from the stage
       DataStoreRetry               the shared DataStore budget wait and retry loop
       FunnelService                logs FunnelCatalog's funnels to AnalyticsService
@@ -122,7 +130,8 @@ src/
     Inits/Priority/CoreInit        turns the local character's spawns into Network/Signals (runs first)
     Inits/Priority/NetworkInit     starts NetworkController (the packet listeners) and ObjectScope
     Inits/Main                     wiring only: builds the views and controllers, hands each its deps, starts them
-    Core/                          a client Core per system, the client's view of it: ClientProfile (the profile view)
+    Core/                          a client Core per system, the client's view of it: ClientProfile (the profile view),
+                                   ClientRun (the local player's Run object: Get, Watch(field, fn), Changed)
     Inits/StageBlockoutRenderer    binds Workspace.Arena and keeps it on the beat
     Inits/FarVFXCuller  FallGuard  Bouncy    distance culling of StreamedVFX, the fall reset, bouncy pads
     Inits/PropMotion               spins and bobs PropMotion-tagged props (SpinSpeed, SpinWorld, BobHeight, BobSpeed) while near and on screen
@@ -228,7 +237,7 @@ ObjectScope; there is no Knit and no Janitor, and don't introduce another framew
   `CoreInit.ObserveCharacter(fn)` or `Character.OnCharacterAdded`.
 - **Services are classes.** `PlayerDataService.new()`, `RewardService.new(playerDataService)`.
   The `Backend` init constructs them once and holds them.
-- **Inits reach each other by require.** `RhythmService` gets the Backend through
+- **Inits reach each other by require.** The run's `Context` gets the Backend through
   `BackendInit.Get()`, which stays nil until Backend's `Start()` has wired every service. There
   are no globals. If you need a new cross-init dependency, hang it off the `Backend` table or
   expose a getter the same way.
@@ -255,7 +264,7 @@ ObjectScope; there is no Knit and no Janitor, and don't introduce another framew
 3. **On the server**, `Server/Network/NetworkController` is the only `OnServerEvent` listener. It rate
    limits each ask and checks its payload against the contract before any handler runs; a payload that
    fails is dropped and announced on `Network.OnRejected`. Bind the handler in its system's door under
-   `Inits/Doors` (run input stays in `RhythmService`), check only what the contract cannot say, and answer
+   `Inits/Doors`, check only what the contract cannot say, and answer
    with `NetworkController.SendTo` or `SendAll`.
 
 ```lua
@@ -287,13 +296,19 @@ address, and name in a comment there the one server module that creates and ends
 the shared half answers the same on both. Sized and native fields ride ByteNet, composites ride Replica, and a
 late joiner gets every field in the creation. `ObjectScope.Start` runs once per side, in `NetworkInit`.
 
+The run is the first: `Run.RunObject`, written by the server's `RunController` (`Sync` after each verdict,
+item, ability change and pause) and read on the client through `Core/ClientRun`. Pause state comes only from
+it. `HitResult` still carries the totals its verdict was scored with, and `AbilityState` the bar and its
+moments, because the current HUD reconciles its predicted combo in the same frame; a HUD built on `ClientRun`
+reads the object and leaves those remotes to the verdict and the ability moments.
+
 ### Server authority
 
 The server decides every outcome. This is not negotiable and it is the review bar for any change
 under `src/`.
 
 - **The server judges every step.** The client animates the board and submits holds and slides; it
-  never decides a grade. `RhythmService` reads the player's real character position through
+  never decides a grade. The run's `Audit` reads the player's real character position through
   `Board.worldToCoord` and judges against that.
 - **Position is never fabricated.** A player with no character or standing off the board is judged a
   Miss with reason `no_position`, never given an assumed tile.
@@ -328,8 +343,9 @@ under `src/`.
   each change (a fresh copy, at most once a frame).
 - **In Studio, ProfileStore runs on its in-memory mock** so play tests start from a fresh default profile.
   Leaderboards fall back to in-memory boards for the same reason. Test persistence in a real server.
-- Match state is never saved. Score, combo, life, hype, Fever and the step cursor live in the
-  `sessions` table in `RhythmService` and are dropped when the run ends.
+- Match state is never saved. Score, combo, life, hype, Fever and the step cursor live in the player's
+  `RunController` (held by `RunHarness`) and its Run object, and are dropped when the next run starts or
+  the player leaves.
 
 ### Client
 
@@ -386,7 +402,7 @@ See [docs/UI_STYLE.md](docs/UI_STYLE.md) before changing how anything looks.
 - Prefer early returns and guard clauses to nested `if`s.
 - Tag warnings with the game name: `warn("[DanceDanceStep] ...")`.
 - Clear per-player tables on `Player.OnPlayerRemoving`. Every service that keys state by `Player` already
-  has a `:clear(player)`; call it from the existing handler in `Backend` or `RhythmService`.
+  has a `:clear(player)`; call it from the existing handler in `Backend` or `RunHarness`.
 - Wrap `DataStore`, `MarketplaceService` and asset loads in `pcall` and handle the failure path.
 - Don't invent Roblox APIs.
 

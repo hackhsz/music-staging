@@ -62,10 +62,10 @@ Tests, multiplayer fixes, content and power-ups all depend on what a "step" mean
 
 **Architecture.** Client is layered: `Client/UI` (screens, no remotes), `Client/Input`, `Client/Controllers`
 (Run, Lobby, Shop, Calibration, Floor; the only code touching remotes), `Client/Network` (`NetworkController`, which every
-remote goes through), `Client/World` (arena `build` and `bind`), `Client/Inits/Main` (wiring only). Server: `Inits/RhythmService`
-(the judge), `Services/MultiplayerService.luau`, `Inits/Backend`. See CLAUDE.md for the full layout.
+remote goes through), `Client/World` (arena `build` and `bind`), `Client/Inits/Main` (wiring only). Server: `Harnesses/RunHarness` and
+`Controllers/RunController` (the judge), `Services/MultiplayerService.luau`, `Inits/Backend`. See CLAUDE.md for the full layout.
 
-**The judge** (`src/ServerStorage/Server/Inits/RhythmService.luau`):
+**The judge** (`src/ServerStorage/Server/Controllers/RunController/`, stepped by `Harnesses/RunHarness`):
 - Each heartbeat runs `updatePositionAudit`, then `updateHolding` or `processDueSteps`.
 - The **plain-step branch** of `processDueSteps` (tap and bonus) waits until the beat, allows
   `Timing.LateArriveGrace` (0.14 s) for a late arrival, then grades with `Timing.gradeStandAndWait(onTile,
@@ -178,7 +178,7 @@ checks it is plausible:
   - `Controllers/RunController.luau`: send `ReportArrival` with the server-synced time.
   - Declare the remote in `Shared/Network/RemoteContract.luau` (rate limit about 20 per second) and add it to
     `USED_EVENTS` in `Client/Network/Remotes.luau`. Add `coreMode` to the `StartSong` payload keys.
-  - `RhythmService.server.luau`: handler with the usual guards (rate limiter, then type check), plausibility
+  - The run's `Inputs` (`Controllers/RunController`): handler behind `NetworkController`'s guards, plausibility
     band, per-player delay estimate. Guard against claims for steps that are not current.
 - [x] **A3. Judge dispatch.** In the plain-step branch of `processDueSteps`, call `CoreRules.grade` for the
   active mode (the control keeps `Timing.gradeStandAndWait`). Return `deltaMs` for plain steps so the HUD's
@@ -231,7 +231,7 @@ Same order, all on the winning mode.
 - [ ] **Phase E, fun systems on the winning core**, each with a unit-tested pure core, in this order:
   1. **Practice mode and a first-run tutorial.** Practice: pick a section, loop it, slow the rate, unranked
      and unpaid. Tutorial: a short scripted chart teaching tap, hold, slide and danger. Both run the normal
-     `RhythmService` path with an `unranked` flag.
+     run path (`RunHarness`, `RunController`) with an `unranked` flag.
   2. **Danger shapes and floor pickups.** Pre-telegraphed danger shapes (row sweeps, checkerboards). Make
      `bonus` real: a shield that absorbs one danger, a gem route, a life tile.
   3. **The merged earned meter.** Charge from Perfect and Great streaks, drain on a Miss, the player triggers it
@@ -315,7 +315,7 @@ physics-owned, so the client moves its own character by setting `CFrame` on the 
   same layout. Fine while it is a test switch; it needs to become per-session if layouts ever ship side by side.
 - Client-reported timing is a new trust surface. The narrow band caps what a cheater gains, but movement is
   client-owned, so "flag unranked" is a mitigation, not a fix.
-- Changing the judge touches the core of `RhythmService`: write tests first.
+- Changing the judge touches the core of `RunController`: write tests first.
 - The meter, pickups and modifiers can break score balance: keep every number in data.
 - Others are editing the UI and `LobbyController` in the same tree.
 - Scope creep: no economy or UGC hooks until the core and its fun systems are locked.

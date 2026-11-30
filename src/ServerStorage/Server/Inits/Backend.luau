@@ -76,7 +76,7 @@ Backend.Stalls = stallService
 Backend.Purchases = purchaseService
 Backend.ProfileView = profileViewService
 
--- RhythmService replaces this once it starts; it alone knows who is mid-run.
+-- RunHarness replaces this once it starts; it alone knows who is mid-run.
 function Backend.isInRun(_player: Player): boolean
 	return false
 end
@@ -289,7 +289,7 @@ local function onPlayerAdded(player: Player)
 	funnelService:onboarding(player, "joined")
 
 	-- Client scripts may not have connected their remote handlers yet;
-	-- mirror RhythmService's one-second join delay for the first push.
+	-- mirror RunHarness's one-second join delay for the first push.
 	task.delay(1, function()
 		if player.Parent == Players then
 			Backend.syncProfile(player)

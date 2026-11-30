@@ -14,6 +14,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Objects = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Objects")
 
 return {
+	-- Created and ended by the server's RunController, one per player's run.
+	Run = {
+		RunObject = Objects.Run.RunObject,
+	},
 	Testing = {
 		MockObject = Objects.Testing.MockObject,
 	},

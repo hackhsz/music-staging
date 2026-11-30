@@ -26,7 +26,7 @@ export type Before = { combo: number, score: number, hype: number, life: number 
 
 type Fields = {}
 
--- Runs a player's abilities inside RhythmService's session state: the server
+-- Runs a player's abilities inside the run's state (RunController): the server
 -- alone decides when one may fire and what it does to a verdict.
 local AbilityService = {}
 AbilityService.__index = AbilityService
@@ -69,6 +69,9 @@ function AbilityService.push(self: AbilityService, player: Player, state: any, n
 		payload.slots = snapshot.slots
 		payload.pickup = abilities.pickup
 	end
+
+	state:SetAbilities(payload)
+	state:Sync(now)
 
 	if extra ~= nil then
 		for key, value in extra do

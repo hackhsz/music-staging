@@ -17,6 +17,7 @@ local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 local StepMover = require(Client.Input.StepMover)
 local NetworkController = require(Client.Network.NetworkController)
 local Telemetry = require(Client.Network.Telemetry)
+local ClientRun = require(Client.Core.ClientRun)
 local StageCue = require(Client.World.StageCue)
 local HUDController = require(Client.UI.HUDController)
 local UiKit = require(Client.UI.UiKit)
@@ -348,8 +349,12 @@ function RunController.start(self: RunController)
 	network.On("SongComplete", function(payload)
 		self:_onSongComplete(payload)
 	end)
-	network.On("PauseState", function(payload)
-		self:_onPauseState(payload)
+	-- A new run starts unpaused, and starting a song resets the pause itself, so only a
+	-- change during a run is acted on.
+	ClientRun.Watch("Paused", function(paused: boolean, previous: boolean?)
+		if previous ~= nil then
+			self:_onPauseState({ paused = paused })
+		end
 	end)
 	network.On("MultiplayerStatus", function(payload)
 		self:_onMultiplayerStatus(payload)
