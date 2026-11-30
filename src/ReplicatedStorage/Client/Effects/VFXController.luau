@@ -3,12 +3,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
-local RunService = game:GetService("RunService")
 
 local Client = ReplicatedStorage:WaitForChild("Client")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
+local TickClock = require(Shared.Utility.TickClock)
+local Frame = require(Client.Core.Frame)
 local VFXCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("VFXCatalog"))
 local TileState = require(Shared:WaitForChild("Floor"):WaitForChild("TileState"))
 local StageLighting = require(Client:WaitForChild("World"):WaitForChild("StageLighting"))
@@ -400,19 +401,14 @@ end
 -- the device struggles (and gently back up when it has headroom). This is what
 -- actually guarantees the effects don't cause sustained frame drops on-device.
 function VFXController:_startPerfWatchdog()
-	local frames = 0
-	local elapsed = 0
 	local goodWindows = 0
+	local lastFrames = Frame.Count()
+	local lastAt = os.clock()
 
-	RunService.Heartbeat:Connect(function(dt: number)
-		frames += 1
-		elapsed += dt
-		if elapsed < FPS_WINDOW then
-			return
-		end
-		local fps = frames / elapsed
-		frames = 0
-		elapsed = 0
+	TickClock.Every(FPS_WINDOW, function()
+		local now, frames = os.clock(), Frame.Count()
+		local fps = (frames - lastFrames) / math.max(now - lastAt, 1e-3)
+		lastFrames, lastAt = frames, now
 
 		if not self._autoTier then
 			return

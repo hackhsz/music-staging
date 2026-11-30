@@ -150,7 +150,9 @@ src/
     Inits/CmdrInit                 opens the F2 command panel for testers and in Studio
     Inits/Main                     wiring only: builds the views and controllers, hands each its deps, starts them
     Core/                          a client Core per system, the client's view of it: ClientProfile (the profile view),
-                                   ClientRun (the local player's Run object: Get, Watch(field, fn), Changed)
+                                   ClientRun (the local player's Run object: Get, Watch(field, fn), Changed), and
+                                   Frame, the rhythm's per-frame loop (Bind(phase, fn) runs the mover, the run, the
+                                   audio clock and held input in a fixed order; Count() for frame-rate checks)
     Inits/StageBlockoutRenderer    binds Workspace.Arena and keeps it on the beat
     Inits/FarVFXCuller  FallGuard  Bouncy    distance culling of StreamedVFX, the fall reset, bouncy pads
     Inits/PropMotion  BandRings  LoopAnimations    island motion on this client only, near and on screen: props
@@ -260,6 +262,11 @@ ObjectScope; there is no Knit and no Janitor, and don't introduce another framew
 - **Repeating or delayed work goes on `Shared/Utility/TickClock`** (Delay, Wait, Every, Cancel on one
   Heartbeat, on either side), or on a `Stepper` for work at a fixed rate; never in a `while true do
   task.wait()` loop of its own. Autosave, the leaderboard refresh and the client's panel timers run on it.
+- **Nothing connects to RenderStepped or Heartbeat for itself.** Work the rhythm needs every frame binds a
+  phase on the client's `Core/Frame` (add the phase to its ordered list); anything that can run slower,
+  such as a HUD animation, goes on a `Stepper` at the rate it needs and is removed while hidden. The
+  camera's `BindToRenderStep` and the dance rig's `PreSimulation` hook stay where they are, because the
+  engine phase is the point.
 - **Player and character events come from CoreInit**, never from `Players` or `LocalPlayer` directly.
   A module that needs every player calls `CoreInit.ObservePlayers(fn)` (the players already here,
   then each new one) and listens to `Player.OnPlayerRemoving`; on the client,

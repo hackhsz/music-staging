@@ -1,13 +1,14 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local ContentProvider = game:GetService("ContentProvider")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Client = ReplicatedStorage:WaitForChild("Client")
 local AudioCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("AudioCatalog"))
 local AudioClock = require(Shared:WaitForChild("Core"):WaitForChild("AudioClock"))
 local SoundGroups = require(script.Parent:WaitForChild("SoundGroups"))
+local Frame = require(Client.Core.Frame)
 
 -- A miss muffles the song for a moment, the way Friday Night Funkin' drops the
 -- vocals: the music itself tells you that one got away. Only the tone changes,
@@ -70,7 +71,7 @@ function AudioController.new()
 		fadingUntil = 0,
 	}, AudioController)
 
-	RunService.Heartbeat:Connect(function()
+	Frame.Bind("Audio", function()
 		AudioClock.observe(self.clock, os.clock(), sound.TimePosition, sound.IsPlaying)
 	end)
 

@@ -1,9 +1,9 @@
 --!strict
 local GuiService = game:GetService("GuiService")
-local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = ReplicatedStorage:WaitForChild("Client")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GradeLine = require(Client.UI.GradeLine)
 local HudFx = require(Client.UI.HudFx)
 local HudWave = require(Client.UI.HudWave)
@@ -11,6 +11,7 @@ local NeonPanel = require(Client.UI.NeonPanel)
 local TextStyles = require(Client.UI.TextStyles)
 local TweenSlots = require(Client.UI.TweenSlots)
 local UiKit = require(Client.UI.UiKit)
+local Stepper = require(Shared.Utility.Stepper)
 
 local Colors = UiKit.Colors
 local since = HudFx.since
@@ -226,7 +227,7 @@ type Fields = {
 	comboToken: number,
 	lineToken: number,
 	milestoneToken: number,
-	rainbow: RBXScriptConnection?,
+	rainbow: (() -> ())?,
 	listener: HudWave.Listener,
 	lastBeat: number,
 	lastGrooveAt: number,
@@ -253,6 +254,9 @@ PadHud.__index = PadHud
 PadHud.Layouts = { "Desktop", "PhoneLandscape" } :: { LayoutName }
 
 export type PadHud = typeof(setmetatable({} :: Fields, PadHud))
+
+-- The top combo tier's rainbow, a slow colour cycle, steps at 30 Hz whatever the frame rate.
+local ambientClock = Stepper.new(30)
 
 function PadHud.findGui(playerGui: Instance): ScreenGui?
 	return UiKit.authoredGui(playerGui, GUI_NAME)
@@ -898,7 +902,7 @@ end
 function PadHud._setRainbow(self: PadHud, active: boolean)
 	if not active then
 		if self.rainbow ~= nil then
-			self.rainbow:Disconnect()
+			ambientClock:Remove(self.rainbow)
 			self.rainbow = nil
 		end
 
@@ -909,7 +913,7 @@ function PadHud._setRainbow(self: PadHud, active: boolean)
 		return
 	end
 
-	self.rainbow = RunService.Heartbeat:Connect(function()
+	self.rainbow = ambientClock:Add(function()
 		self:_paintCombo(TextStyles.rainbow(os.clock()))
 	end)
 end

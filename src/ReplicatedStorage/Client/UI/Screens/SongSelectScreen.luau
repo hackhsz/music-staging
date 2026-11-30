@@ -4,7 +4,9 @@ local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = ReplicatedStorage:WaitForChild("Client")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
 local UiKit = require(Client.UI.UiKit)
+local Stepper = require(Shared.Utility.Stepper)
 
 local DIFFICULTIES = { "easy", "normal", "hard", "expert" }
 local DIFFICULTY_LABELS: { [string]: string } = {
@@ -241,7 +243,7 @@ type Fields = {
 	open: boolean,
 	closeToken: number,
 	openedAt: number,
-	beatConnection: RBXScriptConnection?,
+	beatStep: (() -> ())?,
 	onChosen: ((index: number) -> ())?,
 	onBack: (() -> ())?,
 	onSetlist: (() -> ())?,
@@ -261,6 +263,9 @@ local SongSelectScreen = {}
 SongSelectScreen.__index = SongSelectScreen
 
 export type SongSelectScreen = typeof(setmetatable({} :: Fields, SongSelectScreen))
+
+-- The picker's beat bumps and scrolling marquees, at 60 Hz however fast the screen refreshes.
+local motionClock = Stepper.new(60)
 
 local function tween(object: Instance, seconds: number, goal: { [string]: any }, style: Enum.EasingStyle?, direction: Enum.EasingDirection?, delay: number?)
 	local info = TweenInfo.new(seconds, style or Enum.EasingStyle.Quint, direction or Enum.EasingDirection.Out, 0, false, delay or 0)
@@ -566,7 +571,7 @@ function SongSelectScreen.new(gui: ScreenGui?): SongSelectScreen
 		open = false,
 		closeToken = 0,
 		openedAt = 0,
-		beatConnection = nil,
+		beatStep = nil,
 		onChosen = nil,
 		onBack = nil,
 		onSetlist = nil,
@@ -1223,12 +1228,15 @@ function SongSelectScreen.hide(self: SongSelectScreen)
 		end
 
 		root.Visible = false
-
-		if self.beatConnection ~= nil then
-			self.beatConnection:Disconnect()
-			self.beatConnection = nil
-		end
+		self:_stopBeat()
 	end)
+end
+
+function SongSelectScreen._stopBeat(self: SongSelectScreen)
+	if self.beatStep ~= nil then
+		motionClock:Remove(self.beatStep)
+		self.beatStep = nil
+	end
 end
 
 -- A song was picked: everything but its title clears away, the title grows in
@@ -1300,10 +1308,7 @@ function SongSelectScreen._reveal(self: SongSelectScreen)
 	local token = self.closeToken
 
 	-- The fade owns every transparency from here, so the beat loop stops.
-	if self.beatConnection ~= nil then
-		self.beatConnection:Disconnect()
-		self.beatConnection = nil
-	end
+	self:_stopBeat()
 
 	if self.zoom ~= nil then
 		tween(self.zoom, REVEAL_SECONDS, { Scale = REVEAL_ZOOM }, Enum.EasingStyle.Quad)
@@ -1884,11 +1889,11 @@ end
 -- While open the picker breathes with the selected song: CONTINUE and the
 -- picked badge bump on its beat, and the backdrop drifts.
 function SongSelectScreen._startBeat(self: SongSelectScreen)
-	if self.beatConnection ~= nil then
+	if self.beatStep ~= nil then
 		return
 	end
 
-	self.beatConnection = RunService.RenderStepped:Connect(function()
+	self.beatStep = motionClock:Add(function()
 		local song = self.songs[self.selected]
 		local audioBeats, loudness = nil, 0
 

@@ -1,7 +1,6 @@
 --!strict
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Client = ReplicatedStorage:WaitForChild("Client")
@@ -10,6 +9,7 @@ local InputStrategy = require(Shared:WaitForChild("Configurations"):WaitForChild
 local StepPlanner = require(Shared:WaitForChild("Floor"):WaitForChild("StepPlanner"))
 local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 local Signals = require(Client.Network.Signals).Client
+local Frame = require(Client.Core.Frame)
 
 type Coord = Board.TileCoord
 
@@ -63,7 +63,6 @@ type Fields = {
 	landedAt: number,
 	facesAudience: boolean,
 	freeWalk: boolean,
-	connection: RBXScriptConnection?,
 }
 
 local StepMover = {}
@@ -185,11 +184,10 @@ function StepMover.new(callbacks: Callbacks): StepMover
 		landedAt = -math.huge,
 		facesAudience = false,
 		freeWalk = false,
-		connection = nil,
 	}
 	local self = setmetatable(fields, StepMover)
 
-	self.connection = RunService.RenderStepped:Connect(function()
+	Frame.Bind("Mover", function()
 		self:_update(os.clock())
 	end)
 	self:_applyControls()
@@ -492,11 +490,7 @@ function StepMover._updateLanding(self: StepMover, root: BasePart, landing: Land
 end
 
 function StepMover.destroy(self: StepMover)
-	if self.connection ~= nil then
-		self.connection:Disconnect()
-		self.connection = nil
-	end
-
+	Frame.Bind("Mover", nil)
 	self:clearQueue()
 	self.current = nil
 end

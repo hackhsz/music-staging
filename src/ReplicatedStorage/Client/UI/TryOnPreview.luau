@@ -1,9 +1,9 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CosmeticBuilds = require(Shared:WaitForChild("Avatar"):WaitForChild("CosmeticBuilds"))
+local Stepper = require(Shared.Utility.Stepper)
 
 local SPIN_RADIANS_PER_SECOND = 0.7
 local PREVIEW_FOV = 30
@@ -26,7 +26,7 @@ type Fields = {
 	source: Model?,
 	model: Model?,
 	centre: Vector3,
-	spin: RBXScriptConnection?,
+	spin: (() -> ())?,
 }
 
 -- A spinning copy of the player's avatar in a ViewportFrame (with a WorldModel
@@ -36,6 +36,9 @@ local TryOnPreview = {}
 TryOnPreview.__index = TryOnPreview
 
 export type TryOnPreview = typeof(setmetatable({} :: Fields, TryOnPreview))
+
+-- Every preview turns on one 60 Hz clock, however fast the screen refreshes.
+local spinClock = Stepper.new(60)
 
 function TryOnPreview.new(viewport: ViewportFrame?, world: WorldModel?): TryOnPreview
 	local self = setmetatable({
@@ -65,7 +68,7 @@ end
 
 function TryOnPreview.setSpinning(self: TryOnPreview, on: boolean)
 	if self.spin ~= nil then
-		self.spin:Disconnect()
+		spinClock:Remove(self.spin)
 		self.spin = nil
 	end
 
@@ -75,7 +78,7 @@ function TryOnPreview.setSpinning(self: TryOnPreview, on: boolean)
 
 	local started = os.clock()
 
-	self.spin = RunService.RenderStepped:Connect(function()
+	self.spin = spinClock:Add(function()
 		local model = self.model
 
 		if model ~= nil and model.Parent ~= nil then

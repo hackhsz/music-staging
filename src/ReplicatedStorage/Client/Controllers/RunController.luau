@@ -18,6 +18,7 @@ local StepMover = require(Client.Input.StepMover)
 local NetworkController = require(Client.Network.NetworkController)
 local Telemetry = require(Client.Network.Telemetry)
 local ClientRun = require(Client.Core.ClientRun)
+local Frame = require(Client.Core.Frame)
 local StageCue = require(Client.World.StageCue)
 local HUDController = require(Client.UI.HUDController)
 local UiKit = require(Client.UI.UiKit)
@@ -366,7 +367,7 @@ function RunController.start(self: RunController)
 		end
 	end)
 
-	RunService.RenderStepped:Connect(function()
+	Frame.Bind("Run", function()
 		self:_tick(os.clock())
 	end)
 end

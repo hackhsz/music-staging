@@ -8,21 +8,31 @@ local BounceSpringInfo = TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDi
 local LocalPlayer = Players.LocalPlayer
 
 local velocity = Vector3.zero
+local velocityTracker: RBXScriptConnection? = nil
 
 local function map(x, in_min, in_max, out_min, out_max)
 	return out_min + (x - in_min) * (out_max - out_min) / (in_max - in_min)
 end
 
-local Bouncy = {}
+-- Sampled every frame before physics, because by the time Touched fires the landing has
+-- already spent the fall speed the bounce is sized from. Only once a bouncy pad exists.
+local function trackVelocity()
+	if velocityTracker ~= nil then
+		return
+	end
 
-function Bouncy.Start()
-	RunService.PreSimulation:Connect(function()
+	velocityTracker = RunService.PreSimulation:Connect(function()
 		if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
 			velocity = LocalPlayer.Character.HumanoidRootPart.AssemblyLinearVelocity
 		end
 	end)
+end
 
+local Bouncy = {}
+
+function Bouncy.Start()
 	local function SetupBouncy(instance: BasePart)
+		trackVelocity()
 
 		local VelocityBounce = instance:GetAttribute("MinVelocity") or -15
 		local Bounciness = (instance:GetAttribute("Bounciness") or 150)

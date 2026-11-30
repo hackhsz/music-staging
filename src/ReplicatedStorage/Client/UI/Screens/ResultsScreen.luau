@@ -1,11 +1,12 @@
 --!strict
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = ReplicatedStorage:WaitForChild("Client")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
 local UiKit = require(Client.UI.UiKit)
+local Stepper = require(Shared.Utility.Stepper)
 
 local ROOT_NAME = "Result"
 local POP_NAME = "Pop"
@@ -88,7 +89,7 @@ type Fields = {
 	photoMode: boolean,
 	backBound: boolean,
 	revealToken: number,
-	idle: RBXScriptConnection?,
+	idle: (() -> ())?,
 	releaseHovers: { () -> () },
 	nextHovered: boolean,
 }
@@ -100,6 +101,9 @@ local ResultsScreen = {}
 ResultsScreen.__index = ResultsScreen
 
 export type ResultsScreen = typeof(setmetatable({} :: Fields, ResultsScreen))
+
+-- The badge's sway and the button's pulse are slow, so 30 Hz draws them smoothly.
+local idleClock = Stepper.new(30)
 
 local function withCommas(value: number): string
 	local text = tostring(math.floor(value + 0.5))
@@ -632,7 +636,7 @@ function ResultsScreen._startIdle(self: ResultsScreen)
 	local started = os.clock()
 	local nextScale = if nextButton ~= nil then UiKit.scaleOf(nextButton, POP_NAME) else nil
 
-	self.idle = RunService.RenderStepped:Connect(function()
+	self.idle = idleClock:Add(function()
 		local t = os.clock() - started
 
 		if badge ~= nil then
@@ -647,7 +651,7 @@ end
 
 function ResultsScreen._stopIdle(self: ResultsScreen)
 	if self.idle ~= nil then
-		self.idle:Disconnect()
+		idleClock:Remove(self.idle)
 		self.idle = nil
 	end
 end

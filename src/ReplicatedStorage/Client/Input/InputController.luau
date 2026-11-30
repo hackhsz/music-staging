@@ -1,12 +1,13 @@
 --!strict
-local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Client = ReplicatedStorage:WaitForChild("Client")
 local Board = require(Shared:WaitForChild("Floor"):WaitForChild("Board"))
 local InputStrategy = require(Shared:WaitForChild("Configurations"):WaitForChild("InputStrategy"))
+local Frame = require(Client.Core.Frame)
 
 type Coord = Board.TileCoord
 
@@ -215,12 +216,9 @@ function InputController.new(callbacks: Callbacks): InputController
 			end
 		end)
 	)
-	table.insert(
-		self.connections,
-		RunService.Heartbeat:Connect(function()
-			self:_repeatHeld(os.clock())
-		end)
-	)
+	Frame.Bind("Input", function()
+		self:_repeatHeld(os.clock())
+	end)
 
 	return self
 end
@@ -323,6 +321,8 @@ function InputController.coordFromScreenPoint(self: InputController, screenX: nu
 end
 
 function InputController.destroy(self: InputController)
+	Frame.Bind("Input", nil)
+
 	for _, connection in self.connections do
 		connection:Disconnect()
 	end

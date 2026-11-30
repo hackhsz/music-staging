@@ -1,9 +1,10 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Client = ReplicatedStorage:WaitForChild("Client")
-local AbilityCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("AbilityCatalog"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local AbilityCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("AbilityCatalog"))
+local Stepper = require(Shared.Utility.Stepper)
 local HUDController = require(Client.UI.HUDController)
 local NetworkController = require(Client.Network.NetworkController)
 local ClientProfile = require(Client.Core.ClientProfile)
@@ -35,7 +36,6 @@ type Fields = {
 	snapshot: Snapshot?,
 	pickup: Pickup?,
 	drawn: string?,
-	drawnAt: number,
 }
 
 -- The four abilities of a run. The server puts each charged one on the floor
@@ -45,8 +45,11 @@ AbilityController.__index = AbilityController
 
 export type AbilityController = typeof(setmetatable({} :: Fields, AbilityController))
 
+-- Steps each controller that has a run's cards to draw.
+local drawClock = Stepper.new(1 / DRAW_INTERVAL)
+
 function AbilityController.new(deps: Deps): AbilityController
-	local fields: Fields = { deps = deps, enabled = false, snapshot = nil, pickup = nil, drawn = nil, drawnAt = 0 }
+	local fields: Fields = { deps = deps, enabled = false, snapshot = nil, pickup = nil, drawn = nil }
 
 	return setmetatable(fields, AbilityController)
 end
@@ -65,9 +68,6 @@ function AbilityController.start(self: AbilityController)
 
 	deps.network.On("AbilityState", function(payload)
 		self:_onState(payload)
-	end)
-	RunService.Heartbeat:Connect(function()
-		self:_draw(os.clock())
 	end)
 	ClientProfile.Observe(function(payload)
 		if type(payload) == "table" and type(payload.abilityLoadout) == "table" then
@@ -129,6 +129,7 @@ function AbilityController._onState(self: AbilityController, payload: any)
 	self.enabled = payload.enabled == true and deps.run:isRunning()
 	self.drawn = nil
 	bar:setVisible(self.enabled)
+	self:_setDrawing(self.enabled)
 
 	if not self.enabled then
 		self:_setPickup(nil)
@@ -167,9 +168,22 @@ function AbilityController._onState(self: AbilityController, payload: any)
 	end
 end
 
+-- One look at the cards, from drawClock while a run's abilities are shown.
+function AbilityController.Step(self: AbilityController)
+	self:_draw(os.clock())
+end
+
+function AbilityController._setDrawing(self: AbilityController, on: boolean)
+	if on then
+		drawClock:Add(self)
+	else
+		drawClock:Remove(self)
+	end
+end
+
 -- The server's last word, counted down to now so timers run between verdicts. The cards
 -- show whole seconds and percents, so they are written only when one of those changes, and
--- looked at only every DRAW_INTERVAL (a new server state clears drawn and draws at once).
+-- looked at every DRAW_INTERVAL (a new server state clears drawn and draws at once).
 function AbilityController._draw(self: AbilityController, now: number)
 	local snapshot = self.snapshot
 
@@ -181,14 +195,9 @@ function AbilityController._draw(self: AbilityController, now: number)
 		self.enabled = false
 		self.deps.hud.abilityBar:setVisible(false)
 		self:_setPickup(nil)
+		self:_setDrawing(false)
 		return
 	end
-
-	if self.drawn ~= nil and now - self.drawnAt < DRAW_INTERVAL then
-		return
-	end
-
-	self.drawnAt = now
 
 	local beatSeconds = self.deps.run:getBeatSeconds()
 	local since = now - snapshot.at
