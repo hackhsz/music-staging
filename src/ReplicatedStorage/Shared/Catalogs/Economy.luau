@@ -16,6 +16,7 @@ Economy.Currencies = {
 
 Economy.Rewards = {
 	SongComplete = 25,
+	SongFailed = 10,
 	RankUp = 100,
 	-- Paid once when the first-join lesson ends: enough for the cheapest wand.
 	LessonGift = 150,

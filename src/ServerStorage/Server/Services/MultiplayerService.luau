@@ -5,11 +5,24 @@ local ServerStorage = game:GetService("ServerStorage")
 local Server = ServerStorage:WaitForChild("Server")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local MultiplayerModes = require(Shared:WaitForChild("Gameplay"):WaitForChild("MultiplayerModes"))
+local MatchRules = require(Shared:WaitForChild("Gameplay"):WaitForChild("MatchRules"))
 local NetworkController = require(Server.Network.NetworkController)
 local Signals = require(Server.Network.Signals).Server
 
 local MultiplayerService = {}
 MultiplayerService.__index = MultiplayerService
+
+-- The player attribute the run (RunController) keeps true while a song is unfinished. A
+-- match never forms around a run in progress.
+MultiplayerService.InRunAttribute = "InRun"
+
+local function isBusy(player: Player): boolean
+	return player:GetAttribute(MultiplayerService.InRunAttribute) == true
+end
+
+local function isFree(player: Player): boolean
+	return player.Parent == Players and not isBusy(player)
+end
 
 function MultiplayerService.new()
 	return setmetatable({
@@ -74,21 +87,34 @@ function MultiplayerService:requestParty(player: Player, code: string?): (boolea
 		local party = self.parties[string.upper(code)]
 
 		if party == nil or party.host == player or party.host.Parent ~= Players then
+			self:notify(player, "NO PARTY WITH THAT CODE")
 			return false, "party_not_found"
 		end
 
+		-- A party code never pulls either player out of a song.
+		if isBusy(player) then
+			self:notify(player, "FINISH YOUR SONG FIRST")
+			return false, "in_a_run"
+		end
+
+		if isBusy(party.host) then
+			self:notify(player, "THE HOST IS MID-SONG, TRY AGAIN SOON")
+			return false, "host_in_a_run"
+		end
+
+		-- Out of every queue before either match ends, so a requeued rival can't pair with them.
 		self:clearHostedParty(party.host)
 		self:leaveQueue(player)
-		self:leaveMatch(player, false)
 		self:leaveQueue(party.host)
-		self:leaveMatch(party.host, false)
+		self:leaveMatch(player)
+		self:leaveMatch(party.host)
 		self:createMatch(party.host, player, party.modeId)
 		return true, "joined"
 	end
 
 	self:clearHostedParty(player)
 	self:leaveQueue(player)
-	self:leaveMatch(player, false)
+	self:leaveMatch(player)
 
 	local newCode = self:generatePartyCode()
 	self.parties[newCode] = { code = newCode, host = player, modeId = self:twoPlayerModeFor(player) }
@@ -175,7 +201,7 @@ function MultiplayerService:setPreferredMode(player: Player, modeId: string)
 	end
 
 	self:leaveQueue(player)
-	self:leaveMatch(player, false)
+	self:leaveMatch(player)
 	self.preferredModeByPlayer[player] = modeId
 
 	local mode = MultiplayerModes.getMode(modeId)
@@ -189,21 +215,80 @@ function MultiplayerService:setPreferredMode(player: Player, modeId: string)
 end
 
 function MultiplayerService:leaveQueue(player: Player)
-	for modeId, waitingPlayer in self.waitingByMode do
-		if waitingPlayer == player then
-			self.waitingByMode[modeId] = nil
+	for _, queue in self.waitingByMode do
+		local index = table.find(queue, player)
+
+		if index ~= nil then
+			table.remove(queue, index)
 		end
 	end
 end
 
-function MultiplayerService:enqueueForMode(player: Player, modeId: string)
-	local waitingPlayer = self.waitingByMode[modeId]
+function MultiplayerService:waitingModeFor(player: Player): string?
+	for modeId, queue in self.waitingByMode do
+		if table.find(queue, player) ~= nil then
+			return modeId
+		end
+	end
 
-	if waitingPlayer ~= nil and waitingPlayer ~= player and waitingPlayer.Parent == Players then
-		self.waitingByMode[modeId] = nil
-		self:createMatch(waitingPlayer, player, modeId)
+	return nil
+end
+
+-- Queues the player for the mode and pairs whoever can play. Someone mid-song keeps their
+-- place in the queue but is passed over until their run is over.
+function MultiplayerService:enqueueForMode(player: Player, modeId: string)
+	local queue = self.waitingByMode[modeId]
+
+	if queue == nil then
+		queue = {}
+		self.waitingByMode[modeId] = queue
+	end
+
+	if table.find(queue, player) == nil then
+		table.insert(queue, player)
+	end
+
+	self:pairMode(modeId)
+
+	if self.matchByPlayer[player] == nil then
+		self:broadcastToPlayer(player)
+	end
+end
+
+function MultiplayerService:pairMode(modeId: string)
+	local queue = self.waitingByMode[modeId]
+
+	if queue == nil then
+		return
+	end
+
+	local first, second = MatchRules.pickPair(queue, isFree)
+
+	if first == nil or second == nil then
+		return
+	end
+
+	self:leaveQueue(first)
+	self:leaveQueue(second)
+	self:createMatch(first, second, modeId)
+end
+
+-- A waiting player whose run just ended may pair with someone who queued meanwhile.
+function MultiplayerService:pairWaiting(player: Player)
+	local modeId = self:waitingModeFor(player)
+
+	if modeId ~= nil and isFree(player) then
+		self:pairMode(modeId)
+	end
+end
+
+-- Back in the queue for the player's own mode when it needs a partner; told either way.
+function MultiplayerService:waitForPreferredMode(player: Player)
+	local modeId = self.preferredModeByPlayer[player] or MultiplayerModes.DefaultModeId
+
+	if MultiplayerModes.getMode(modeId).playerCount > 1 then
+		self:enqueueForMode(player, modeId)
 	else
-		self.waitingByMode[modeId] = player
 		self:broadcastToPlayer(player)
 	end
 end
@@ -245,10 +330,10 @@ function MultiplayerService:clear(player: Player)
 	self.preferredModeByPlayer[player] = nil
 	self:clearHostedParty(player)
 	self:leaveQueue(player)
-	self:leaveMatch(player, true)
+	self:leaveMatch(player)
 end
 
-function MultiplayerService:leaveMatch(player: Player, requeueRival: boolean)
+function MultiplayerService:leaveMatch(player: Player)
 	local match = self.matchByPlayer[player]
 	local rival = self:getRivalFor(player)
 
@@ -268,9 +353,10 @@ function MultiplayerService:leaveMatch(player: Player, requeueRival: boolean)
 	self.matches[match.id] = nil
 	self:_matchChanged(match.players)
 
-	if requeueRival and rival ~= nil and rival.Parent == Players then
+	-- The rival hears that the match is over, however it ended, and waits for their mode again.
+	if rival ~= nil and rival.Parent == Players then
 		self.summaries[rival] = nil
-		self:broadcastToPlayer(rival)
+		self:waitForPreferredMode(rival)
 	end
 end
 
@@ -408,6 +494,7 @@ function MultiplayerService:buildStatusFor(player: Player)
 		local preferredModeId = self.preferredModeByPlayer[player] or MultiplayerModes.DefaultModeId
 		local preferredMode = MultiplayerModes.getMode(preferredModeId)
 		local waiting = preferredMode.playerCount > 1
+			and (self:waitingModeFor(player) ~= nil or self.hostPartyCode[player] ~= nil)
 
 		return {
 			modeId = preferredMode.id,
@@ -440,20 +527,7 @@ function MultiplayerService:buildStatusFor(player: Player)
 	local rematchByRival = rival ~= nil and rematch[rival] == true
 
 	if match.state == MultiplayerModes.FlowStates.Results then
-		local ownScore = ownState and ownState.score or 0
-		local rivalScore = rivalState and rivalState.score or 0
-
-		if mode.scoreMode == "team_total" then
-			result = "TEAM CLEAR"
-		else
-			if ownScore == rivalScore then
-				result = "DRAW"
-			elseif ownScore > rivalScore then
-				result = "YOU WIN"
-			else
-				result = "RIVAL WINS"
-			end
-		end
+		result = MatchRules.resultFor(mode.scoreMode, self:sideFor(player), self:sideFor(rival))
 	end
 
 	return {
@@ -477,6 +551,24 @@ function MultiplayerService:buildStatusFor(player: Player)
 		rematchRequestedByYou = rematchByYou,
 		rematchRequestedByRival = rematchByRival,
 	}
+end
+
+-- How the player's part of a finished match stands: the final score and whether they cleared.
+function MultiplayerService:sideFor(player: Player?): MatchRules.Side
+	local state = if player ~= nil then self.scores[player] else nil
+	local summary = if player ~= nil then self.summaries[player] else nil
+
+	return {
+		score = state and state.score or 0,
+		cleared = summary ~= nil and summary.cleared ~= false,
+	}
+end
+
+-- The player's status with a line for the HUD's hint, for an ask that was refused.
+function MultiplayerService:notify(player: Player, notice: string)
+	local status = self:buildStatusFor(player)
+	status.notice = notice
+	NetworkController.SendTo(player, "MultiplayerStatus", status)
 end
 
 function MultiplayerService:broadcastToPlayer(player: Player)

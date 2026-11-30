@@ -220,19 +220,19 @@ function RewardService:applySongSummary(player: Player, summary: any)
 		return {}
 	end
 
+	-- A failed run pays less, and sets no best and no completion.
+	local cleared = summary.cleared ~= false
 	local rewards = {}
-	local songCoins = Economy.Rewards.SongComplete
+	local songCoins = (if cleared then Economy.Rewards.SongComplete else Economy.Rewards.SongFailed)
 		* (if profile.passes[DOUBLE_COINS_PASS] == true then PERK_MULTIPLIER else 1)
 	Wallet.Add(profile, songCoins)
 	table.insert(rewards, {
 		type = "soft_currency",
 		amount = songCoins,
-		reason = "song_complete",
+		reason = if cleared then "song_complete" else "song_failed",
 	})
 
-	profile.stats.bestScore = math.max(profile.stats.bestScore, summary.score or 0)
 	profile.stats.bestCombo = math.max(profile.stats.bestCombo, summary.maxCombo or 0)
-	profile.stats.songsCompleted = (profile.stats.songsCompleted or 0) + 1
 	profile.stats.totalPerfects += summary.perfects or 0
 	profile.stats.totalGoods += summary.goods or 0
 	profile.stats.totalMisses += summary.misses or 0
@@ -241,12 +241,16 @@ function RewardService:applySongSummary(player: Player, summary: any)
 	end
 
 	local songId = type(summary.songId) == "string" and summary.songId or "unknown"
-	profile.stats.completedSongs[songId] = (profile.stats.completedSongs[songId] or 0) + 1
 	local previousBest = profile.stats.songBests[songId]
 	local previousScore = if previousBest ~= nil then tonumber(previousBest.score) else nil
 	local firstFinish = previousBest == nil or previousBest.finished ~= true
 
-	recordBest(profile, songId, summary)
+	if cleared then
+		profile.stats.bestScore = math.max(profile.stats.bestScore, summary.score or 0)
+		profile.stats.songsCompleted = (profile.stats.songsCompleted or 0) + 1
+		profile.stats.completedSongs[songId] = (profile.stats.completedSongs[songId] or 0) + 1
+		recordBest(profile, songId, summary)
+	end
 	summary.newBest = summary.cleared ~= false and previousScore ~= nil and (tonumber(summary.score) or 0) > previousScore
 	summary.previousBest = previousScore
 

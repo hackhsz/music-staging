@@ -117,6 +117,10 @@ function LobbyController.start(self: LobbyController)
 			self.playerCount = tonumber(payload.playerCount) or 1
 			self.slot = tonumber(payload.playerSlot) or 1
 		end
+
+		if type(payload) == "table" and type(payload.notice) == "string" then
+			deps.hud.hints:setHint(payload.notice)
+		end
 	end)
 end
 

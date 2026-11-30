@@ -211,6 +211,7 @@ RemoteContract.Events = {
 			"rivalScore",
 			"leaderName",
 			"leaderScore",
+			"notice",
 		},
 	},
 	RequestMode = {

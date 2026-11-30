@@ -223,6 +223,15 @@ Same order, all on the winning mode.
   cleared and battle ignores a failed player's frozen score; a guest gets a message for a song they do not own
   and the host's list greys it out. Extract the match rules into a pure module so fake players can test them.
   Then run the 2-client test (section 9).
+  - Built 2026-11-30, waiting on the 2-client test: `resetMatch`; the rival told and requeued on any leave,
+    their ghost floor cleared; a queue where a player mid-song keeps their place and pairs when the song ends
+    (`InRun` player attribute); pause keyed on the run (`matchRun`); busy hosts refused with a hint; failed
+    runs pay `Economy.Rewards.SongFailed` with no best or completion; TEAM CLEAR and battle results from
+    `Shared/Gameplay/MatchRules` (pairing and results, with specs); the host and the guest both told when
+    the guest lacks the song.
+  - Still open: a disconnect aborting the rival's run (it carries on alone, because nothing on the client
+    leaves a run mid-song yet), the ready check and host timeout, and greying the guest's locked songs in
+    the host's list. These need screens.
 - [ ] **Phase D, content.** Wire the generated expert charts into `Shared/Music/SongMapCatalog.luau`; fix the easy
   warmup and Neon Idol Rush until `Timing.analyzeMap` is clean; add audio entries for `auto-starlight-run-hard`
   and `auto-aurora-drive-easy`; write `docs/audio-rights-and-chart-qa.md`; extend `ChartGenerator` to emit

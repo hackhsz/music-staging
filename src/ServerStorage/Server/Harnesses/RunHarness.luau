@@ -158,6 +158,7 @@ local function startSession(player: Player, songId: string?, sharedStartTime: nu
 		life = LifeGauge.Start,
 		completed = false,
 		paused = false,
+		matchRun = slotCount > 1,
 		attemptedSteps = {},
 		currentCoord = getPlayerBoardCoord(player, origin),
 		coordEnteredAt = now,
@@ -278,8 +279,8 @@ local function returnToHub(player: Player)
 end
 
 -- Pause / resume (issue 041): freezes the beat timeline by shifting the session
--- start time forward by the paused duration. Server-authoritative; disallowed in
--- an active 2-player match.
+-- start time forward by the paused duration. Server-authoritative; a run played
+-- alongside a rival who is still in the match cannot pause.
 local function setPaused(player: Player, payload: any)
 	local state = sessions[player]
 
@@ -287,10 +288,7 @@ local function setPaused(player: Player, payload: any)
 		return
 	end
 
-	local status = matchmaker:buildStatusFor(player)
-
-	-- No pausing in competitive or co-op play.
-	if type(status) == "table" and status.playerCount == 2 then
+	if state.matchRun and matchmaker:getRivalFor(player) ~= nil then
 		return
 	end
 
@@ -333,6 +331,10 @@ local function requestSong(player: Player, payload: any)
 
 	for _, matchPlayer in players do
 		if not SongCollection.isUnlocked(payload.songId, getProfile(matchPlayer)) then
+			local title = string.upper(SongMapCatalog.getMap(payload.songId).title or payload.songId)
+
+			matchmaker:notify(player, `{string.upper(matchPlayer.DisplayName)} HASN'T UNLOCKED {title}`)
+			matchmaker:notify(matchPlayer, `YOU HAVEN'T UNLOCKED {title}`)
 			return
 		end
 	end

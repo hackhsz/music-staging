@@ -46,6 +46,13 @@ function FloorController.start(self: FloorController)
 	self.deps.network.On("RivalResult", function(payload)
 		self:_onRivalResult(payload)
 	end)
+
+	-- A match that ends mid-song takes the rival's ghost floor with it.
+	self.deps.network.On("MultiplayerStatus", function(payload)
+		if type(payload) == "table" and (tonumber(payload.playerCount) or 1) <= 1 then
+			self:_removeRival()
+		end
+	end)
 end
 
 -- layoutId is the floor shape the server picked for this song; nil keeps the

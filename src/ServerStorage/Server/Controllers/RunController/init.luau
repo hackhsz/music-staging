@@ -13,6 +13,9 @@ local Scoring = require(Shared.Core.Scoring)
 local LifeGauge = require(Shared.Gameplay.LifeGauge)
 
 local ADDRESS = "Run.RunObject"
+-- True on the player while their run is unfinished; the matchmaker reads it
+-- (MultiplayerService.InRunAttribute).
+local IN_RUN_ATTRIBUTE = "InRun"
 
 local RunController = {}
 RunController.__index = RunController
@@ -40,6 +43,9 @@ end
 function RunController.new(player: Player, fields: { [string]: any }): any
 	local self = setmetatable(fields, RunController) :: any
 	local map = self.session.map
+
+	self.player = player
+	player:SetAttribute(IN_RUN_ATTRIBUTE, true)
 
 	self.object = ObjectScope.CreateReplicator(ADDRESS, RunObject.IdFor(player), {
 		UserId = player.UserId,
@@ -96,6 +102,10 @@ function RunController.Sync(self: any, now: number)
 	end
 
 	object:SetMany(values)
+
+	if self.completed and self.player:GetAttribute(IN_RUN_ATTRIBUTE) == true then
+		self.player:SetAttribute(IN_RUN_ATTRIBUTE, false)
+	end
 end
 
 -- The ability bar's state, stamped with the shared time its counts were taken.
@@ -114,6 +124,7 @@ end
 function RunController.Destroy(self: any)
 	local object = self.object
 	self.object = nil
+	self.player:SetAttribute(IN_RUN_ATTRIBUTE, false)
 
 	if object ~= nil and object:IsAlive() then
 		object:Destroy()
