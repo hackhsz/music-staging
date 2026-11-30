@@ -96,6 +96,8 @@ src/
     Packages/                      third-party code: ProfileStore (1.0.3), ReplicaServer
     Network/Signals                the server's signal registry: every server event other modules listen to
     Network/NetworkController      the one listener for every ask (rate limit, payload check) and the one sender
+    Utility/TickClock              the server's clock for waits and repeats (Delay, Wait, Every, Cancel) on one
+                                   Heartbeat: autosave and the leaderboard refresh run on it
     Inits/Priority/CoreInit        turns player join and leave and character spawns into Network/Signals (runs first)
     Inits/Priority/NetworkInit     creates every RemoteEvent from RemoteContract, builds the ByteNet packets and
                                    starts ObjectScope
@@ -230,7 +232,12 @@ ObjectScope; there is no Knit and no Janitor, and don't introduce another framew
 - **Signals are declared, then used by path.** `Server/Network/Signals` and `Client/Network/Signals`
   list every event other modules listen to, as a nested table with a comment giving the payload.
   Listen with `Signals:On("Player.OnPlayerRemoving", fn)` and fire with `Signals:Fire(path, ...)`;
-  firing a path that is not declared does nothing, so declare it beside the others first.
+  firing a path that is not declared does nothing, so declare it beside the others first. A service never
+  takes a callback field (`service.onSomething = fn`) for others to fill in: a second listener would
+  replace the first. It fires a declared signal (`Match.OnChanged`, `Match.OnRematch`,
+  `Shop.OnRobuxGranted`, `Data.OnProfileChanged`) and whoever cares listens.
+- **Repeating or delayed server work goes on `Server/Utility/TickClock`**, never in a `while true do
+  task.wait()` loop of its own.
 - **Player and character events come from CoreInit**, never from `Players` or `LocalPlayer` directly.
   A module that needs every player calls `CoreInit.ObservePlayers(fn)` (the players already here,
   then each new one) and listens to `Player.OnPlayerRemoving`; on the client,

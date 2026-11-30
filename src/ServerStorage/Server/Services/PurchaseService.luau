@@ -2,9 +2,12 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Server = ServerStorage:WaitForChild("Server")
 local ShopCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("ShopCatalog"))
+local Signals = require(Server.Network.Signals).Server
 
 -- Receipts are kept so a retried ProcessReceipt never grants twice; the oldest go past this.
 local MAX_RECEIPTS = 100
@@ -20,7 +23,6 @@ export type PurchaseService = typeof(setmetatable(
 		rewardService: any,
 		products: { [number]: Grant },
 		passes: { [number]: any },
-		onGranted: ((player: Player, itemId: string) -> ())?,
 	},
 	PurchaseService
 ))
@@ -67,7 +69,6 @@ function PurchaseService.new(playerDataService: any, rewardService: any): Purcha
 		rewardService = rewardService,
 		products = productsFromCatalog(),
 		passes = passesFromCatalog(),
-		onGranted = nil,
 	}, PurchaseService)
 end
 
@@ -108,8 +109,8 @@ function PurchaseService._markPass(self: PurchaseService, player: Player, offer:
 	profile.passes[offer.id] = true
 	self.playerDataService:markDirty(player)
 
-	if announce and self.onGranted ~= nil then
-		self.onGranted(player, offer.id)
+	if announce then
+		Signals:Fire("Shop.OnRobuxGranted", player, offer.id)
 	end
 end
 
@@ -153,9 +154,7 @@ function PurchaseService.processReceipt(self: PurchaseService, receipt: any): En
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 
-	if self.onGranted ~= nil then
-		self.onGranted(player, itemId)
-	end
+	Signals:Fire("Shop.OnRobuxGranted", player, itemId)
 
 	return Enum.ProductPurchaseDecision.PurchaseGranted
 end

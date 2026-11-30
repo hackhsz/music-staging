@@ -15,6 +15,7 @@ local PlayerSettings = require(Shared:WaitForChild("Configurations"):WaitForChil
 local Signals = require(Server.Network.Signals).Server
 local NetworkController = require(Server.Network.NetworkController)
 local CoreInit = require(Server.Inits.Priority.CoreInit)
+local TickClock = require(Server.Utility.TickClock)
 
 local Services = Server:WaitForChild("Services")
 local PlayerDataService = require(Services:WaitForChild("PlayerDataService"))
@@ -56,11 +57,7 @@ local leaderboardSnapshot = nil
 
 local Backend = {}
 
-local function syncProfileLater(player: Player)
-	Backend.syncProfile(player)
-end
-
-local onboardingService = OnboardingService.new(playerDataService, funnelService, syncProfileLater)
+local onboardingService = OnboardingService.new(playerDataService, funnelService)
 
 Backend.PlayerData = playerDataService
 Backend.Rewards = rewardService
@@ -150,8 +147,6 @@ local function refreshArena(player: Player)
 		matchPlayer:SetAttribute(CosmeticsCatalog.ArenaAttribute, arenaId or CosmeticsCatalog.DefaultArenaId)
 	end
 end
-
-multiplayerService.onMatchChanged = refreshArena
 
 function Backend.syncProfile(player: Player)
 	local snapshot = buildProfileSnapshot(player)
@@ -348,25 +343,23 @@ function BackendInit.Start()
 		playerDataService:release(player)
 	end)
 
-	task.spawn(function()
-		while true do
-			task.wait(AUTOSAVE_INTERVAL_SECONDS)
-			playerDataService:saveAll()
-		end
+	TickClock.Every(AUTOSAVE_INTERVAL_SECONDS, function()
+		playerDataService:saveAll()
 	end)
 
-	task.spawn(function()
-		while true do
-			refreshLeaderboards()
-			task.wait(LEADERBOARD_REFRESH_SECONDS)
-		end
+	task.spawn(refreshLeaderboards)
+	TickClock.Every(LEADERBOARD_REFRESH_SECONDS, refreshLeaderboards)
+
+	Signals:On("Match.OnChanged", refreshArena)
+	Signals:On("Data.OnProfileChanged", function(player: Player)
+		Backend.syncProfile(player)
 	end)
 
 	game:BindToClose(function()
 		playerDataService:saveAll()
 	end)
 
-	purchaseService.onGranted = function(player: Player, itemId: string)
+	Signals:On("Shop.OnRobuxGranted", function(player: Player, itemId: string)
 		local profile = playerDataService:get(player)
 
 		NetworkController.SendTo(player, "PurchaseResult", {
@@ -377,7 +370,7 @@ function BackendInit.Start()
 			softCurrency = if profile ~= nil then profile.softCurrency else 0,
 		})
 		Backend.syncProfile(player)
-	end
+	end)
 	purchaseService:start()
 
 	MarketplaceService.PromptPurchaseFinished:Connect(function(player, assetId, purchased)

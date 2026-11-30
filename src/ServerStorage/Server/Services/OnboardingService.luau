@@ -10,6 +10,7 @@ local Economy = require(Shared:WaitForChild("Catalogs"):WaitForChild("Economy"))
 local OnboardingCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("OnboardingCatalog"))
 local TutorialChart = require(Shared:WaitForChild("Music"):WaitForChild("TutorialChart"))
 local NetworkController = require(Server.Network.NetworkController)
+local Signals = require(Server.Network.Signals).Server
 
 local STATIONS_FOLDER = "Stations"
 local ANCHOR_NAME = "Anchor"
@@ -29,7 +30,6 @@ export type DrillResult = {
 type Fields = {
 	playerDataService: any,
 	funnels: any,
-	syncProfile: (player: Player) -> (),
 }
 
 -- The first-join lesson and what follows it: which drills are passed, which
@@ -40,11 +40,10 @@ OnboardingService.__index = OnboardingService
 
 export type OnboardingService = typeof(setmetatable({} :: Fields, OnboardingService))
 
-function OnboardingService.new(playerDataService: any, funnels: any, syncProfile: (player: Player) -> ()): OnboardingService
+function OnboardingService.new(playerDataService: any, funnels: any): OnboardingService
 	return setmetatable({
 		playerDataService = playerDataService,
 		funnels = funnels,
-		syncProfile = syncProfile,
 	} :: Fields, OnboardingService)
 end
 
@@ -190,7 +189,7 @@ function OnboardingService.completeTutorial(self: OnboardingService, player: Pla
 	self:push(player)
 
 	if paid > 0 then
-		self.syncProfile(player)
+		Signals:Fire("Data.OnProfileChanged", player)
 	end
 
 	return paid

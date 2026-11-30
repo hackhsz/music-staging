@@ -6,6 +6,7 @@ local Server = ServerStorage:WaitForChild("Server")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local MultiplayerModes = require(Shared:WaitForChild("Gameplay"):WaitForChild("MultiplayerModes"))
 local NetworkController = require(Server.Network.NetworkController)
+local Signals = require(Server.Network.Signals).Server
 
 local MultiplayerService = {}
 MultiplayerService.__index = MultiplayerService
@@ -20,8 +21,6 @@ function MultiplayerService.new()
 		summaries = {},
 		parties = {},
 		hostPartyCode = {},
-		onRematch = nil,
-		onMatchChanged = nil,
 	}, MultiplayerService)
 end
 
@@ -134,13 +133,29 @@ function MultiplayerService:requestRematch(player: Player): boolean
 
 	if a ~= nil and b ~= nil and a.Parent == Players and b.Parent == Players then
 		self:createMatch(a, b, modeId)
-
-		if self.onRematch ~= nil then
-			self.onRematch({ a, b })
-		end
+		Signals:Fire("Match.OnRematch", { a, b })
 	end
 
 	return true
+end
+
+-- A new song for the player's match: the last song's results, rematch asks and
+-- scores no longer apply.
+function MultiplayerService:resetMatch(player: Player)
+	local match = self.matchByPlayer[player]
+
+	if match == nil then
+		return
+	end
+
+	match.rematchRequests = nil
+
+	for _, matchPlayer in match.players do
+		self.summaries[matchPlayer] = nil
+		self.scores[matchPlayer] = { score = 0, combo = 0, hype = 0 }
+	end
+
+	self:broadcastMatch(match)
 end
 
 function MultiplayerService:addPlayer(player: Player)
@@ -217,13 +232,9 @@ function MultiplayerService:createMatch(firstPlayer: Player, secondPlayer: Playe
 end
 
 function MultiplayerService:_matchChanged(players: { Player })
-	if self.onMatchChanged == nil then
-		return
-	end
-
 	for _, player in players do
 		if player.Parent == Players then
-			self.onMatchChanged(player)
+			Signals:Fire("Match.OnChanged", player)
 		end
 	end
 end

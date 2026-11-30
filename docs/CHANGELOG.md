@@ -11,6 +11,8 @@ place; until then everything sits under Unreleased.
 
 ### Changed
 
+- Server work that repeats runs on `Server/Utility/TickClock` (one Heartbeat for every wait): the autosave and the leaderboard refresh no longer keep their own loops. `MultiplayerService`'s `onRematch` and `onMatchChanged`, `PurchaseService`'s `onGranted` and `OnboardingService`'s profile callback are declared signals now, so any number of modules can listen.
+- A match that starts a new song (a restart or a new pick) clears the last song's results, rematch asks and scores first, so neither player sees them carry over.
 - A run is now a replicated `Run.RunObject` (score, combo, grades, life, hype, Fever, pause, abilities) that every client can read, the local player's through `Core/ClientRun`; pause comes from it and the `PauseState` remote is gone. On the server `RhythmService` is split by role: `RunDoor` (the asks), `RunHarness` (players and runs, the judge's clock) and `RunController` (one run and the judge modules). Judging is unchanged.
 - ObjectScope runs on both sides: a replicated object's sized and native fields travel as ByteNet packets (one per field kind, sent through `NetworkController.SendPacketAll`) and the rest through Replica. ByteNet carries nothing else; remotes are unchanged. `Shared/Objects/Testing/MockObject` is the test class.
 - The arena (crowd, lights, speakers, skins) animates only while the player is at the stage, at 30 Hz from Heartbeat, and the crowd walls are hidden away from it. The song's beat reaches it through `StageCue.setBeat` instead of a BindableEvent fired every frame, so none of it runs inside RenderStepped any more.

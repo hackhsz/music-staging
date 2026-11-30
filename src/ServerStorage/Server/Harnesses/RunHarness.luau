@@ -236,27 +236,16 @@ end
 -- Starts one song for everyone in a match, on the same start time.
 local function startMatchSong(players: { Player }, songId: string?)
 	local startTime = os.clock() + Timing.CountdownSeconds
+	local backend = getBackend()
+
+	if backend ~= nil and backend.Multiplayer ~= nil and players[1] ~= nil then
+		backend.Multiplayer:resetMatch(players[1])
+	end
 
 	for _, matchPlayer in players do
 		if matchPlayer.Parent == Players then
 			startSession(matchPlayer, songId, startTime)
 		end
-	end
-end
-
--- A rematch plays the host's last song again for both players.
-local function ensureMatchHooks()
-	local backend = getBackend()
-	local multiplayer = if backend ~= nil then backend.Multiplayer else nil
-
-	if multiplayer == nil or multiplayer.onRematch ~= nil then
-		return
-	end
-
-	multiplayer.onRematch = function(players: { Player })
-		local hostState = sessions[players[1]]
-
-		startMatchSong(players, if hostState ~= nil then hostState.selectedSongId else nil)
 	end
 end
 
@@ -357,8 +346,6 @@ local function requestSong(player: Player, payload: any)
 		return
 	end
 
-	ensureMatchHooks()
-
 	local players = getMatchPlayers(player)
 
 	if #players == 1 then
@@ -428,8 +415,6 @@ RunHarness.skipTutorial = skipTutorial
 
 function RunHarness.Start()
 	CoreInit.ObservePlayers(function(player)
-		ensureMatchHooks()
-
 		task.delay(1, function()
 			if player.Parent == Players then
 				sendSongCatalog(player)
@@ -441,6 +426,13 @@ function RunHarness.Start()
 	Signals:On("Player.OnPlayerRemoving", function(player)
 		endRun(player)
 		TimingOffsets.clear(player)
+	end)
+
+	-- A rematch plays the host's last song again for both players.
+	Signals:On("Match.OnRematch", function(players: { Player })
+		local hostState = sessions[players[1]]
+
+		startMatchSong(players, if hostState ~= nil then hostState.selectedSongId else nil)
 	end)
 
 	Signals:On("Network.OnRejected", function(player: Player, eventName: string)
