@@ -9,6 +9,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Stepper = require(Shared.Utility.Stepper)
+
 local FallGuard = {}
 
 function FallGuard.Start()
@@ -43,14 +46,24 @@ function FallGuard.Start()
 		return typeof(origin) == "Vector3" and (position - origin).Magnitude < STAGE_REACH
 	end
 
-	while true do
-		task.wait(CHECK_INTERVAL_SEC)
+	local bouncing = false
+
+	Stepper.new(1 / CHECK_INTERVAL_SEC):Add(function()
+		if bouncing then
+			return
+		end
+
 		local character = player.Character
 		local rootPart = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+
 		if rootPart and not rootPart.Anchored and rootPart.Position.Y < KILL_Y and not onStage(rootPart.Position) then
-			bounceBack(rootPart)
+			bouncing = true
+			task.spawn(function()
+				bounceBack(rootPart)
+				bouncing = false
+			end)
 		end
-	end
+	end)
 end
 
 return FallGuard

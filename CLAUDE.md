@@ -60,7 +60,8 @@ src/
     Utility/                       Lifecycle (the boot), SafeLoader, Signal (wraps LemonSignal), Maid, Stepper, Solvers,
                                    Ease (the easing curves the client animates with), CullingOptimizer (CullerStates:
                                    something runs or draws only near the camera or player and while its activation
-                                   functions agree, and optionally while on screen (SetViewRadius), checked on a Stepper)
+                                   functions agree, and optionally while on screen (SetViewRadius), checked on a Stepper),
+                                   TickClock (waits and repeats on one Heartbeat, either side)
     Network/RemoteContract         THE network contract: every RemoteEvent, its direction and rate limit
     Network/Packets                the ByteNet packets, which only ObjectScope's field writes use; Define declares
                                    one, Resolver flattens them into paths, Namespace builds them, Signals re-fires
@@ -96,8 +97,6 @@ src/
     Packages/                      third-party code: ProfileStore (1.0.3), ReplicaServer
     Network/Signals                the server's signal registry: every server event other modules listen to
     Network/NetworkController      the one listener for every ask (rate limit, payload check) and the one sender
-    Utility/TickClock              the server's clock for waits and repeats (Delay, Wait, Every, Cancel) on one
-                                   Heartbeat: autosave and the leaderboard refresh run on it
     Inits/Priority/CoreInit        turns player join and leave and character spawns into Network/Signals (runs first)
     Inits/Priority/NetworkInit     creates every RemoteEvent from RemoteContract, builds the ByteNet packets and
                                    starts ObjectScope
@@ -113,7 +112,8 @@ src/
                                    (position and anti-cheat), TimingOffsets, Context (what they share)
     Inits/FeatureRegistry          requires the catalog modules so they load and validate
     Inits/BootLog                  a boot log line
-    Inits/World/                   the island's tagged props: photo-pose flowers, star flashes, sparks, teleport doors
+    Inits/World/                   the island's tagged props: photo-pose flowers, star flashes, sparks, teleport doors,
+                                   the band switch (a part tagged BandSwitch flips its parent's Active attribute)
     Services/                      classes constructed with .new(), not singletons
       PlayerDataService            profiles on ProfileStore (session-locked), schema migration, the old-store import
       ProfileViewService           replicates each player's profile view through Replica, changed keys only
@@ -136,6 +136,9 @@ src/
                                    ClientRun (the local player's Run object: Get, Watch(field, fn), Changed)
     Inits/StageBlockoutRenderer    binds Workspace.Arena and keeps it on the beat
     Inits/FarVFXCuller  FallGuard  Bouncy    distance culling of StreamedVFX, the fall reset, bouncy pads
+    Inits/PropMotion  BandRings  LoopAnimations    island motion on this client only, near and on screen: props
+                                   tagged PropMotion spin and bob, rings tagged BandRing pulse while their band is
+                                   Active, models tagged LoopAnimation play their Animation on a loop
     Inits/PropMotion               spins and bobs PropMotion-tagged props (SpinSpeed, SpinWorld, BobHeight, BobSpeed) while near and on screen
     Debug/FpsLog                   Studio frame-rate lines per state; measure() for A/B checks
     Controllers/                   the game logic, one concern each; the only code that touches remotes
@@ -170,6 +173,7 @@ src/
       Screens/                     RunHud, HintBar, SideMenu, MultiplayerPanel, SongSelectScreen,
                                    ResultsScreen, PauseOverlay, ShopPanel, SettingsPanel, StepPad, NoteHighway, SongBar, PadHud,
                                    RivalPortrait, AbilityBar, AbilityPicker, MenuScreen, ProgressPopups, StagesScreen, StagePanels
+                                   (MenuScreen also runs the Menu's FeaturedStage card, MenuOpenFx burst and MenuDrift layers)
     Network/                       NetworkController (every remote goes through it), Telemetry, Signals (the
                                    client's signal registry)
     Floor/                         BoardView (the dance floor: tile states, telegraph, timing ring, hit
@@ -236,8 +240,9 @@ ObjectScope; there is no Knit and no Janitor, and don't introduce another framew
   takes a callback field (`service.onSomething = fn`) for others to fill in: a second listener would
   replace the first. It fires a declared signal (`Match.OnChanged`, `Match.OnRematch`,
   `Shop.OnRobuxGranted`, `Data.OnProfileChanged`) and whoever cares listens.
-- **Repeating or delayed server work goes on `Server/Utility/TickClock`**, never in a `while true do
-  task.wait()` loop of its own.
+- **Repeating or delayed work goes on `Shared/Utility/TickClock`** (Delay, Wait, Every, Cancel on one
+  Heartbeat, on either side), or on a `Stepper` for work at a fixed rate; never in a `while true do
+  task.wait()` loop of its own. Autosave, the leaderboard refresh and the client's panel timers run on it.
 - **Player and character events come from CoreInit**, never from `Players` or `LocalPlayer` directly.
   A module that needs every player calls `CoreInit.ObservePlayers(fn)` (the players already here,
   then each new one) and listens to `Player.OnPlayerRemoving`; on the client,
@@ -257,7 +262,7 @@ ObjectScope; there is no Knit and no Janitor, and don't introduce another framew
   `NetworkController.SendPacketAll`) and `ObjectMap` (this game's classes) are ours.
   **Shared/Utility** holds `Maid`, `SafeLoader`, `Stepper` and `Solvers` (ported from AB Testing
   Place), `Lifecycle`, `Ease`, `CullingOptimizer`, `Path` (dotted paths, from AB), `SignalRegistry`,
-  and `Signal`, the wrapper over LemonSignal. Make signals with
+  `TickClock` (from AB, without its tick speed), and `Signal`, the wrapper over LemonSignal. Make signals with
   `Signal.new()`, never with LemonSignal directly.
 
 ### Networking

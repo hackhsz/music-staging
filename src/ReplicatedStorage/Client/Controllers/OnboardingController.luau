@@ -6,6 +6,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Client = ReplicatedStorage:WaitForChild("Client")
 local CosmeticsCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
 local OnboardingCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("OnboardingCatalog"))
+local TickClock = require(Shared:WaitForChild("Utility"):WaitForChild("TickClock"))
 local TutorialChart = require(Shared:WaitForChild("Music"):WaitForChild("TutorialChart"))
 local NetworkController = require(Client.Network.NetworkController)
 local ClientProfile = require(Client.Core.ClientProfile)
@@ -109,22 +110,52 @@ function OnboardingController.start(self: OnboardingController)
 		self.profile = payload
 	end)
 
-	task.spawn(function()
-		local player = Players.LocalPlayer
-		local deadline = os.clock() + LOADING_WAIT_SECONDS
+	local player = Players.LocalPlayer
+	local begun = false
+	local loadedConnection: RBXScriptConnection? = nil
 
-		while player:GetAttribute(LOADING_DONE_ATTRIBUTE) ~= true and os.clock() < deadline do
-			task.wait(TICK_SECONDS)
+	-- The lesson waits for the loading screen to finish, or for LOADING_WAIT_SECONDS.
+	local function begin()
+		if begun then
+			return
+		end
+
+		begun = true
+
+		if loadedConnection ~= nil then
+			loadedConnection:Disconnect()
 		end
 
 		Telemetry.step("onboarding", "loaded")
 		self.phase = "idle"
 
-		while true do
+		-- A tick can wait on the lesson, so one never starts while another runs.
+		local ticking = false
+
+		local function tick()
+			if ticking then
+				return
+			end
+
+			ticking = true
 			self:_tick()
-			task.wait(TICK_SECONDS)
+			ticking = false
 		end
-	end)
+
+		tick()
+		TickClock.Every(TICK_SECONDS, tick)
+	end
+
+	if player:GetAttribute(LOADING_DONE_ATTRIBUTE) == true then
+		begin()
+	else
+		loadedConnection = player:GetAttributeChangedSignal(LOADING_DONE_ATTRIBUTE):Connect(function()
+			if player:GetAttribute(LOADING_DONE_ATTRIBUTE) == true then
+				begin()
+			end
+		end)
+		TickClock.Delay(LOADING_WAIT_SECONDS, begin)
+	end
 end
 
 function OnboardingController.isTimingCheck(self: OnboardingController): boolean

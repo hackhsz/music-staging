@@ -7,6 +7,9 @@ local Client = ReplicatedStorage:WaitForChild("Client")
 local MenuAmbience = require(Client.UI.MenuAmbience)
 local MenuLife = require(Client.UI.MenuLife)
 local UiKit = require(Client.UI.UiKit)
+local FeaturedStage = require(script.Parent.FeaturedStage)
+local MenuDrift = require(script.Parent.MenuDrift)
+local MenuOpenFx = require(script.Parent.MenuOpenFx)
 
 local OPEN_SECONDS = 0.36
 local OPEN_FROM = UDim2.fromScale(0, 0.1)
@@ -148,6 +151,12 @@ local function applyLayout(resizable: { Resizable }, phone: boolean)
 end
 
 function MenuScreen.new(gui: ScreenGui?): MenuScreen
+	if gui ~= nil then
+		MenuDrift.bind(gui)
+		MenuOpenFx.bind(gui)
+		FeaturedStage.bind(gui)
+	end
+
 	local root = UiKit.authored(gui, "Root", "GuiObject")
 	local holder = UiKit.authored(root, "Holder", "GuiObject")
 	local backdrop = UiKit.authored(root, "Backdrop", "GuiObject")

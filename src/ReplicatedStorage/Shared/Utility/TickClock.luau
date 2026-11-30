@@ -1,7 +1,7 @@
 --!strict
--- The server's clock for work that waits or repeats: one Heartbeat serves every
--- pending Delay, Wait and Every, and is dropped whenever nothing is waiting. Ported
--- from AB Testing Place without its per-plot tick speed, so a second is a second.
+-- The clock for work that waits or repeats, on either side: one Heartbeat serves
+-- every pending Delay, Wait and Every, and is dropped whenever nothing is waiting.
+-- Ported from AB Testing Place without its per-plot tick speed, so a second is a second.
 -- Delay and Every return an entry that Cancel takes.
 local RunService = game:GetService("RunService")
 

@@ -11,6 +11,7 @@ local CommunityPanel = require(Client.UI.Screens.CommunityPanel)
 local HUDController = require(Client.UI.HUDController)
 local NetworkController = require(Client.Network.NetworkController)
 local ClientProfile = require(Client.Core.ClientProfile)
+local TickClock = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utility"):WaitForChild("TickClock"))
 local Telemetry = require(Client.Network.Telemetry)
 
 local GIFT_ITEM_ID = "daily-lightstick-glow"
@@ -93,11 +94,8 @@ function CommunityController.start(self: CommunityController)
 
 	community:setGroupPerks(table.concat(SocialRewards.GroupPerks, "  /  "))
 
-	task.spawn(function()
-		while true do
-			task.wait(GIFT_REFRESH_SECONDS)
-			self:_draw()
-		end
+	TickClock.Every(GIFT_REFRESH_SECONDS, function()
+		self:_draw()
 	end)
 end
 

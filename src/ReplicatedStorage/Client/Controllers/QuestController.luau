@@ -10,6 +10,7 @@ local HUDController = require(Client.UI.HUDController)
 local QuestsPanel = require(Client.UI.Screens.QuestsPanel)
 local NetworkController = require(Client.Network.NetworkController)
 local ClientProfile = require(Client.Core.ClientProfile)
+local TickClock = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utility"):WaitForChild("TickClock"))
 
 local SECONDS_PER_DAY = 86400
 local RESET_REFRESH_SECONDS = 30
@@ -73,11 +74,9 @@ function QuestController.start(self: QuestController)
 		self:_onProfile(payload)
 	end)
 
-	task.spawn(function()
-		while true do
-			hud.quests:setResetText(QuestController._resetText())
-			task.wait(RESET_REFRESH_SECONDS)
-		end
+	hud.quests:setResetText(QuestController._resetText())
+	TickClock.Every(RESET_REFRESH_SECONDS, function()
+		hud.quests:setResetText(QuestController._resetText())
 	end)
 end
 

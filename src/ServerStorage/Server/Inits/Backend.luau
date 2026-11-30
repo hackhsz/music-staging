@@ -15,7 +15,7 @@ local PlayerSettings = require(Shared:WaitForChild("Configurations"):WaitForChil
 local Signals = require(Server.Network.Signals).Server
 local NetworkController = require(Server.Network.NetworkController)
 local CoreInit = require(Server.Inits.Priority.CoreInit)
-local TickClock = require(Server.Utility.TickClock)
+local TickClock = require(Shared.Utility.TickClock)
 
 local Services = Server:WaitForChild("Services")
 local PlayerDataService = require(Services:WaitForChild("PlayerDataService"))

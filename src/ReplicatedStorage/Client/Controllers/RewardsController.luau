@@ -10,6 +10,7 @@ local HUDController = require(Client.UI.HUDController)
 local RewardsPanel = require(Client.UI.Screens.RewardsPanel)
 local NetworkController = require(Client.Network.NetworkController)
 local ClientProfile = require(Client.Core.ClientProfile)
+local TickClock = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utility"):WaitForChild("TickClock"))
 local Telemetry = require(Client.Network.Telemetry)
 
 -- Once a second while the window is open, so the countdowns tick; slower behind it,
@@ -110,9 +111,14 @@ function RewardsController.start(self: RewardsController)
 		end
 	end)
 
-	task.spawn(function()
-		while true do
-			task.wait(if rewards:isVisible() then OPEN_TICK_SECONDS else CLOSED_TICK_SECONDS)
+	-- Every second while the panel is open, every CLOSED_TICK_SECONDS while it is shut.
+	local nextClosedDraw = 0
+
+	TickClock.Every(OPEN_TICK_SECONDS, function()
+		local now = os.clock()
+
+		if rewards:isVisible() or now >= nextClosedDraw then
+			nextClosedDraw = now + CLOSED_TICK_SECONDS
 			self:_draw()
 		end
 	end)

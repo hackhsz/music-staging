@@ -1,123 +1,154 @@
+--!strict
+-- The island's spark pad: a player who walks over the part named Sparks gets its
+-- sparks on a foot, lit only while they move. One TickClock job checks everyone who
+-- has them, and a tracker ends with its character.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
+
+local Server = ServerStorage:WaitForChild("Server")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Signals = require(Server.Network.Signals).Server
+local TickClock = require(Shared.Utility.TickClock)
+
+local ATTACHMENT_NAME = "AttachedSparks"
+local DEBOUNCE_SECONDS = 5
+local MOVE_CHECK_SECONDS = 0.1
+local MOVE_THRESHOLD = 0.5
+local FOOT_OFFSET = Vector3.new(0, -0.5, 1)
+local ROOT_OFFSET = Vector3.new(0, -3, 2)
+local FEET = { "RightFoot", "LeftFoot", "Right Leg", "Left Leg" }
+
+type Tracker = { character: Model, root: BasePart, emitter: ParticleEmitter, lastPosition: Vector3 }
 
 local SparksAttach = {}
 
-function SparksAttach.Start()
-	local sparksPart = nil
-	-- Search the entire Workspace for the trigger part named "Sparks" (must contain a ParticleEmitter)
-	for _, d in game.Workspace:GetDescendants() do
-		if d:IsA("BasePart") and d.Name == "Sparks" and d:FindFirstChildWhichIsA("ParticleEmitter") then
-			sparksPart = d
-			break
+local trackers: { [Player]: Tracker } = {}
+local debounce: { [Player]: boolean } = {}
+local job: any = nil
+
+local function findSparksPart(): BasePart?
+	for _, descendant in Workspace:GetDescendants() do
+		if descendant:IsA("BasePart") and descendant.Name == "Sparks" and descendant:FindFirstChildWhichIsA("ParticleEmitter") then
+			return descendant
 		end
 	end
 
-	if not sparksPart then
-	    warn("Sparks part not found!")
-	    return
+	return nil
+end
+
+local function stopTracking(player: Player)
+	trackers[player] = nil
+
+	if next(trackers) == nil and job ~= nil then
+		TickClock.Cancel(job)
+		job = nil
+	end
+end
+
+local function checkMovement()
+	for player, tracker in trackers do
+		if tracker.emitter.Parent == nil or tracker.character.Parent == nil or tracker.root.Parent == nil then
+			stopTracking(player)
+			continue
+		end
+
+		local position = tracker.root.Position
+		tracker.emitter.Enabled = (position - tracker.lastPosition).Magnitude >= MOVE_THRESHOLD
+		tracker.lastPosition = position
+	end
+end
+
+local function footOf(character: Model): BasePart?
+	for _, name in FEET do
+		local part = character:FindFirstChild(name)
+
+		if part ~= nil and part:IsA("BasePart") then
+			return part
+		end
 	end
 
-	local particleTemplate = sparksPart:FindFirstChild("Sparks")
-	if not particleTemplate or not particleTemplate:IsA("ParticleEmitter") then
-	    warn("ParticleEmitter not found inside Sparks part!")
-	    return
+	return nil
+end
+
+local function onTouched(template: ParticleEmitter, otherPart: BasePart)
+	local character = otherPart.Parent
+
+	if character == nil or not character:IsA("Model") then
+		return
 	end
 
-	local debounce = {}
-	local DEBOUNCE_TIME = 5 -- seconds before the same player can trigger again
-	local MOVE_CHECK_INTERVAL = 0.1 -- how often to check if the player is moving
-	local MOVE_THRESHOLD = 0.5 -- minimum distance (in studs) to count as "moving"
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local player = Players:GetPlayerFromCharacter(character)
+	local root = character:FindFirstChild("HumanoidRootPart")
 
-	-- Tracks movement for each player who has sparks attached
-	local movementTrackers = {}
-
-	local function startMovementTracking(player, character, emitter)
-	    if movementTrackers[player] then return end -- already tracking
-
-	    local hrp = character:FindFirstChild("HumanoidRootPart")
-	    if not hrp then return end
-
-	    local lastPosition = hrp.Position
-	    local tracker = { emitter = emitter, character = character }
-	    movementTrackers[player] = tracker
-
-	    tracker.connection = task.spawn(function()
-	        while movementTrackers[player] == tracker do
-	            task.wait(MOVE_CHECK_INTERVAL)
-	            if not emitter.Parent or not character.Parent then
-	                break -- emitter or character was removed, stop tracking
-	            end
-
-	            local currentHrp = character:FindFirstChild("HumanoidRootPart")
-	            if currentHrp then
-	                local currentPos = currentHrp.Position
-	                local distance = (currentPos - lastPosition).Magnitude
-
-	                if distance >= MOVE_THRESHOLD then
-	                    emitter.Enabled = true
-	                else
-	                    emitter.Enabled = false
-	                end
-
-	                lastPosition = currentPos
-	            end
-	        end
-	    end)
+	if humanoid == nil or humanoid.Health <= 0 or player == nil or root == nil or not root:IsA("BasePart") then
+		return
 	end
 
-	local function onTouch(otherPart)
-	    local character = otherPart.Parent
-	    if not character then return end
-
-	    local humanoid = character:FindFirstChildOfClass("Humanoid")
-	    if not humanoid or humanoid.Health <= 0 then return end
-
-	    local player = Players:GetPlayerFromCharacter(character)
-	    if not player then return end
-
-	    if debounce[player] then return end
-	    debounce[player] = true
-
-	    -- Check if the character already has sparks attached
-	    local hrp = character:FindFirstChild("HumanoidRootPart")
-	    if hrp and not hrp:FindFirstChild("AttachedSparks") then
-	        -- Find a foot or leg part to attach sparks to (R15: LeftFoot/RightFoot, R6: Left Leg/Right Leg)
-	        local footPart = character:FindFirstChild("RightFoot")
-	            or character:FindFirstChild("LeftFoot")
-	            or character:FindFirstChild("Right Leg")
-	            or character:FindFirstChild("Left Leg")
-
-	        local attachment, clone
-
-	        if footPart then
-	            -- Attach to the foot/leg part so sparks follow the actual step
-	            attachment = Instance.new("Attachment")
-	            attachment.Name = "AttachedSparks"
-	            attachment.Position = Vector3.new(0, -0.5, 1) -- slight offset: down to heel level, behind the foot
-	            attachment.Parent = footPart
-	        else
-	            -- Fallback: attach to HumanoidRootPart if no foot/leg part found
-	            attachment = Instance.new("Attachment")
-	            attachment.Name = "AttachedSparks"
-	            attachment.Position = Vector3.new(0, -3, 2)
-	            attachment.Parent = hrp
-	        end
-
-	        clone = particleTemplate:Clone()
-	        clone.Name = "SparksEmitter"
-	        clone.Enabled = false -- start off; only emit when moving
-	        clone.Parent = attachment
-
-	        -- Start tracking movement to toggle the emitter
-	        startMovementTracking(player, character, clone)
-	    end
-
-	    task.delay(DEBOUNCE_TIME, function()
-	        debounce[player] = nil
-	    end)
+	if debounce[player] then
+		return
 	end
 
-	sparksPart.Touched:Connect(onTouch)
+	debounce[player] = true
+	task.delay(DEBOUNCE_SECONDS, function()
+		debounce[player] = nil
+	end)
+
+	-- The sparks hang off a foot when there is one, so that is where an earlier pair
+	-- is looked for; looking on the root let every touch add another emitter.
+	local foot = footOf(character)
+	local host: BasePart = foot or root
+
+	if host:FindFirstChild(ATTACHMENT_NAME) ~= nil then
+		return
+	end
+
+	local attachment = Instance.new("Attachment")
+	attachment.Name = ATTACHMENT_NAME
+	attachment.Position = if foot ~= nil then FOOT_OFFSET else ROOT_OFFSET
+	attachment.Parent = host
+
+	local emitter = template:Clone()
+	emitter.Name = "SparksEmitter"
+	emitter.Enabled = false
+	emitter.Parent = attachment
+
+	trackers[player] = { character = character, root = root, emitter = emitter, lastPosition = root.Position }
+
+	if job == nil then
+		job = TickClock.Every(MOVE_CHECK_SECONDS, checkMovement)
+	end
+end
+
+function SparksAttach.Start()
+	local sparksPart = findSparksPart()
+
+	if sparksPart == nil then
+		warn("[DanceDanceStep] SparksAttach: no part named Sparks with a ParticleEmitter in Workspace")
+		return
+	end
+
+	local template = sparksPart:FindFirstChild("Sparks")
+
+	if template == nil or not template:IsA("ParticleEmitter") then
+		warn("[DanceDanceStep] SparksAttach: the Sparks part has no ParticleEmitter named Sparks")
+		return
+	end
+
+	sparksPart.Touched:Connect(function(otherPart: BasePart)
+		onTouched(template, otherPart)
+	end)
+
+	Signals:On("Player.Character.OnCharacterRemoving", function(player: Player)
+		stopTracking(player)
+	end)
+
+	Signals:On("Player.OnPlayerRemoving", function(player: Player)
+		stopTracking(player)
+		debounce[player] = nil
+	end)
 end
 
 return SparksAttach
