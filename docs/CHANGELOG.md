@@ -11,6 +11,7 @@ place; until then everything sits under Unreleased.
 
 ### Changed
 
+- ObjectScope runs on both sides: a replicated object's sized and native fields travel as ByteNet packets (one per field kind, sent through `NetworkController.SendPacketAll`) and the rest through Replica. ByteNet carries nothing else; remotes are unchanged. `Shared/Objects/Testing/MockObject` is the test class.
 - The arena (crowd, lights, speakers, skins) animates only while the player is at the stage, at 30 Hz from Heartbeat, and the crowd walls are hidden away from it. The song's beat reaches it through `StageCue.setBeat` instead of a BindableEvent fired every frame, so none of it runs inside RenderStepped any more.
 - The crowd walls' silhouettes are slices of one built-in circle image instead of rounded Frames: a run draws about 500 fewer draw calls. Workspace.Arena's walls were converted in the place.
 - `Shared/Utility/CullingOptimizer` adds CullerStates (in range of the camera or player, plus activation functions, with hysteresis and a switch debounce); the arena and `FarVFXCuller` use it.

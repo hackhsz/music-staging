@@ -3,6 +3,9 @@
 -- every server_to_client remote. An ask is rate limited and checked against its
 -- RemoteContract payload here, so a handler bound with On only ever sees a table that
 -- matches; one that fails is dropped and announced on Network.OnRejected.
+--
+-- It also sends the ByteNet packets in Shared.Network.Packets, which carry only
+-- ObjectScope's field writes.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -19,6 +22,8 @@ local started = false
 local remotes: { [string]: RemoteEvent } = {}
 local requests: { [string]: any } = {}
 local rateLimiter = RateLimiter.new()
+local resolver: any = nil
+local packets: any = nil
 
 local function eventOf(name: string, direction: string): any
 	local event = (RemoteContract.Events :: any)[name]
@@ -51,6 +56,14 @@ local function remoteFor(name: string, direction: string): RemoteEvent
 	end
 
 	return remote
+end
+
+local function packetFor(path: string): any
+	if packets == nil then
+		error(`[DanceDanceStep] NetworkController sent the {path} packet before it started`, 3)
+	end
+
+	return packets[resolver:AssertDirection(path, "ToClient")]
 end
 
 local function listen(name: string, remote: RemoteEvent, limit: number)
@@ -108,6 +121,12 @@ function NetworkController.Start()
 		rateLimiter:clear(player)
 	end)
 
+	-- Required here rather than at module scope: ByteNet creates its remotes and
+	-- storage the moment it loads on the server, and the Edit DataModel must not
+	-- get them.
+	resolver = require(Shared.Network.Resolver)
+	packets = require(Shared.Network.Namespace)
+
 	print("[DanceDanceStep] Remote contract bootstrapped")
 end
 
@@ -124,6 +143,14 @@ end
 
 function NetworkController.SendAll(name: string, payload: any?)
 	remoteFor(name, "server_to_client"):FireAllClients(payload)
+end
+
+function NetworkController.SendPacketTo(player: Player, path: string, data: any)
+	packetFor(path).sendTo(data, player)
+end
+
+function NetworkController.SendPacketAll(path: string, data: any)
+	packetFor(path).sendToAll(data)
 end
 
 return NetworkController

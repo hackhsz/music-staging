@@ -60,7 +60,6 @@ function Main.Start()
 	Telemetry.track("spawn")
 
 	local deviceMode = DeviceMode.detect()
-	NetworkController.Start()
 	ClientProfile.Start()
 
 	local boardView = BoardView.new()

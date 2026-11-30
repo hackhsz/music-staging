@@ -9,4 +9,12 @@
 --  addresses -- so this table must resolve identically on server and client.
 --  Never register a class on one side only.
 
-return {}
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Objects = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Objects")
+
+return {
+	Testing = {
+		MockObject = Objects.Testing.MockObject,
+	},
+}

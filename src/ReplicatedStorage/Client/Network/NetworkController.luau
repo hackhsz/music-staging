@@ -3,6 +3,9 @@
 -- each server_to_client moment from now on, and Observe also gets the latest payload
 -- already heard, for state the server pushes once (the profile, boards, onboarding).
 -- Main hands it to each controller as deps.network; nothing else touches a remote.
+--
+-- It is also the one listener for every ByteNet packet, which it re-fires on
+-- Shared.Network.Signals.ByteNet by path; only ObjectScope's field writes use them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -18,6 +21,7 @@ local folder: Instance? = nil
 local remotes: { [string]: RemoteEvent } = {}
 local listeners: { [string]: { (any) -> () } } = {}
 local latest: { [string]: any } = {}
+local started = false
 
 local function check(name: string, direction: string)
 	local event = (RemoteContract.Events :: any)[name]
@@ -65,10 +69,38 @@ local function track(name: string): { (any) -> () }
 	return created
 end
 
+local function listenToPackets()
+	local resolver = require(Shared.Network.Resolver)
+	local byteNet = require(Shared.Network.Signals).ByteNet
+	local packets = require(Shared.Network.Namespace)
+
+	for _, path in resolver.Paths do
+		if not resolver.Definitions[path].Direction.ToClient then
+			continue
+		end
+
+		local signal = byteNet:Get(path)
+
+		packets[path].listen(function(data: any)
+			signal:Fire(data)
+		end)
+	end
+end
+
+-- Yields until the server has published its packet ids, so it runs as a priority
+-- init: a packet that arrives before its listener is read and dropped by ByteNet.
 function NetworkController.Start()
+	if started then
+		return
+	end
+
+	started = true
+
 	for _, name in JOIN_PUSHES do
 		track(name)
 	end
+
+	listenToPackets()
 end
 
 function NetworkController.Send(name: string, payload: any?)

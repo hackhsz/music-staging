@@ -55,12 +55,17 @@ src/
   ReplicatedStorage/Shared/        loaded by both sides; plain ModuleScripts, every one inside a folder
     Packages/                      third-party code, verbatim but for require paths: Loader (sleitnick 2.0.0),
                                    LemonSignal (1.11.0), Fusion (0.3.0), Replica (ReplicaClient, ReplicaShared),
-                                   and from AB Testing Place ObjectScope, LazyFrame, collector, persistentcollector
+                                   ByteNet, and from AB Testing Place ObjectScope, LazyFrame, collector,
+                                   persistentcollector
     Utility/                       Lifecycle (the boot), SafeLoader, Signal (wraps LemonSignal), Maid, Stepper, Solvers,
                                    Ease (the easing curves the client animates with), CullingOptimizer (CullerStates:
                                    something runs or draws only near the camera or player and while its activation
                                    functions agree, and optionally while on screen (SetViewRadius), checked on a Stepper)
     Network/RemoteContract         THE network contract: every RemoteEvent, its direction and rate limit
+    Network/Packets                the ByteNet packets, which only ObjectScope's field writes use; Define declares
+                                   one, Resolver flattens them into paths, Namespace builds them, Signals re-fires
+                                   them on the client by path
+    Objects/                       replicated classes (ObjectScope), one folder per namespace: Testing.MockObject
     Core/                          the judge's rules, the same on server and client
       Timing                       judgement windows, difficulty profiles, stand-and-wait grading
       CoreRules                    the play modes and the grade each gives
@@ -90,7 +95,8 @@ src/
     Network/Signals                the server's signal registry: every server event other modules listen to
     Network/NetworkController      the one listener for every ask (rate limit, payload check) and the one sender
     Inits/Priority/CoreInit        turns player join and leave and character spawns into Network/Signals (runs first)
-    Inits/Priority/NetworkInit     creates every RemoteEvent from RemoteContract and starts NetworkController
+    Inits/Priority/NetworkInit     creates every RemoteEvent from RemoteContract, builds the ByteNet packets and
+                                   starts ObjectScope
     Inits/Doors/                   one per system (Shop, Rewards, Profile, Match, Market, World, Onboarding): binds
                                    its asks on NetworkController once the Backend is wired
     Inits/Backend                  wires the Services together; owns profile sync, purchases, emotes
@@ -114,6 +120,7 @@ src/
       OnboardingService            lesson drills passed, steps and tips done, the one-time gift; pushed to the client
   ReplicatedStorage/Client/        client-only modules, started by the Client entry script
     Inits/Priority/CoreInit        turns the local character's spawns into Network/Signals (runs first)
+    Inits/Priority/NetworkInit     starts NetworkController (the packet listeners) and ObjectScope
     Inits/Main                     wiring only: builds the views and controllers, hands each its deps, starts them
     Core/                          a client Core per system, the client's view of it: ClientProfile (the profile view)
     Inits/StageBlockoutRenderer    binds Workspace.Arena and keeps it on the beat
@@ -230,8 +237,8 @@ ObjectScope; there is no Knit and no Janitor, and don't introduce another framew
   `Network`, `Utility`, `Catalogs`, `Policies`), or make a new folder when none fits.
 - **Shared/Packages** and **Server/Packages** hold third-party code verbatim (`Loader`, `LemonSignal`, `Fusion`,
   Replica, `ProfileStore` 1.0.3, and AB's `ObjectScope`, `LazyFrame`, `collector`, `persistentcollector`); don't
-  edit it. Only require paths were changed when they came in, and ObjectScope's `Wire` (no ByteNet here yet) and
-  `ObjectMap` (this game's classes) are ours.
+  edit it. Only require paths were changed when they came in, and ObjectScope's `Wire` (its writes go through
+  `NetworkController.SendPacketAll`) and `ObjectMap` (this game's classes) are ours.
   **Shared/Utility** holds `Maid`, `SafeLoader`, `Stepper` and `Solvers` (ported from AB Testing
   Place), `Lifecycle`, `Ease`, `CullingOptimizer`, `Path` (dotted paths, from AB), `SignalRegistry`,
   and `Signal`, the wrapper over LemonSignal. Make signals with
@@ -263,6 +270,22 @@ end)
 4. **On the client**, a controller gets `deps.network` (`Client/Network/NetworkController`) from `Main`:
    `Send(name, payload)` for an ask, `On(name, fn)` for a moment such as `HitResult`, and `Observe(name, fn)`
    for state the server pushes, which also hands over the latest payload already heard.
+5. **ByteNet is ObjectScope's transport only.** `Shared/Network/Packets` declares one packet per ObjectScope
+   wire kind and nothing else: asks, answers and moments stay RemoteEvents in `RemoteContract`. Never call a
+   packet's `listen` (it can't be disconnected); the client's NetworkController is the one listener and
+   re-fires each packet on `Shared/Network/Signals.ByteNet`. Packet and struct ids come from the sorted
+   paths, so the tree must be identical on both sides: never branch it on `RunService:IsServer()`.
+
+### Replicated objects
+
+A live thing with state that both sides read (a run, a match, a session) is an ObjectScope object, not a set
+of remotes. Declare its fields once with `Definition.new("<Namespace>.<Name>")` in
+`Shared/Objects/<Namespace>/<Name>`, register the module in `Packages/ObjectScope/ObjectMap` under the same
+address, and name in a comment there the one server module that creates and ends it. The server makes it with
+`ObjectScope.CreateReplicator(address, id, initialValues)` (initial values ride the creation) and writes with
+`:Set` or `:SetMany` (one message); both sides read with `:Get` and listen with `:OnSet`, so a read written in
+the shared half answers the same on both. Sized and native fields ride ByteNet, composites ride Replica, and a
+late joiner gets every field in the creation. `ObjectScope.Start` runs once per side, in `NetworkInit`.
 
 ### Server authority
 
