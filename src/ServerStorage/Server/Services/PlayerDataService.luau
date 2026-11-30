@@ -8,6 +8,8 @@ local AbilityCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForC
 local OnboardingCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("OnboardingCatalog"))
 local DataStoreRetry = require(script.Parent.DataStoreRetry)
 local ProfileStore = require(ServerStorage:WaitForChild("Server").Packages.ProfileStore)
+local Signals = require(ServerStorage:WaitForChild("Server").Network.Signals).Server
+local Wallet = require(ServerStorage:WaitForChild("Server").Data.Wallet)
 
 local PlayerDataService = {}
 PlayerDataService.__index = PlayerDataService
@@ -326,7 +328,7 @@ function PlayerDataService:_importLegacy(player: Player, profile)
 	end
 
 	if shop ~= nil then
-		profile.softCurrency += math.max(0, math.floor(tonumber(shop.Coins) or 0))
+		Wallet.Add(profile, math.max(0, math.floor(tonumber(shop.Coins) or 0)))
 		profile.legacy.shop = shop
 	end
 
@@ -339,10 +341,12 @@ function PlayerDataService:get(player: Player)
 end
 
 -- ProfileStore saves every session on its own timer; dirty only marks a session for the
--- sooner save that Backend's autosave and the purchase paths ask for.
+-- sooner save that DataInit's autosave and the purchase paths ask for. It also announces
+-- the change, which is how the profile view follows every write.
 function PlayerDataService:markDirty(player: Player)
 	if self.profiles[player] ~= nil then
 		self.dirty[player] = true
+		Signals:Fire("Data.OnProfileChanged", player)
 	end
 end
 

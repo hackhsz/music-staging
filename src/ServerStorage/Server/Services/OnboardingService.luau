@@ -11,6 +11,7 @@ local OnboardingCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("
 local TutorialChart = require(Shared:WaitForChild("Music"):WaitForChild("TutorialChart"))
 local NetworkController = require(Server.Network.NetworkController)
 local Signals = require(Server.Network.Signals).Server
+local Wallet = require(ServerStorage:WaitForChild("Server").Data.Wallet)
 
 local STATIONS_FOLDER = "Stations"
 local ANCHOR_NAME = "Anchor"
@@ -180,7 +181,7 @@ function OnboardingService.completeTutorial(self: OnboardingService, player: Pla
 	if earned and onboarding.giftPaid ~= true then
 		paid = Economy.Rewards.LessonGift
 		onboarding.giftPaid = true
-		profile.softCurrency = (profile.softCurrency or 0) + paid
+		Wallet.Add(profile, paid)
 	end
 
 	onboarding.tutorialDone = true

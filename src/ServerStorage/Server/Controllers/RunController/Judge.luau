@@ -20,7 +20,7 @@ local Verdicts = require(script.Parent.Verdicts)
 
 local arrivalOffsetFor = OnBeatJudge.arrivalOffsetFor
 local finalizeStep = Verdicts.finalizeStep
-local getBackend = Context.getBackend
+local matchmaker = Context.matchmaker
 local getTimingOffsetState = TimingOffsets.getTimingOffsetState
 local judgeHighway = HighwayJudge.judgeHighway
 local judgeOnBeat = OnBeatJudge.judgeOnBeat
@@ -195,11 +195,7 @@ local function processDueItems(player: Player, state: any, now: number)
 		local feverStarted = FeverSystem.tryActivate(state.feverState, state.scoreState.combo, state.hype, now)
 		state.scoreState.feverActivations = state.feverState.activations or 0
 
-		local backend = getBackend()
-
-		if backend ~= nil and backend.Multiplayer ~= nil then
-			backend.Multiplayer:updateScore(player, state.scoreState.score, state.scoreState.combo, state.hype)
-		end
+		matchmaker:updateScore(player, state.scoreState.score, state.scoreState.combo, state.hype)
 
 		NetworkController.SendTo(player, "ItemResult", {
 			itemIndex = index,

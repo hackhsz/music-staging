@@ -63,7 +63,7 @@ Tests, multiplayer fixes, content and power-ups all depend on what a "step" mean
 **Architecture.** Client is layered: `Client/UI` (screens, no remotes), `Client/Input`, `Client/Controllers`
 (Run, Lobby, Shop, Calibration, Floor; the only code touching remotes), `Client/Network` (`NetworkController`, which every
 remote goes through), `Client/World` (arena `build` and `bind`), `Client/Inits/Main` (wiring only). Server: `Harnesses/RunHarness` and
-`Controllers/RunController` (the judge), `Services/MultiplayerService.luau`, `Inits/Backend`. See CLAUDE.md for the full layout.
+`Controllers/RunController` (the judge), `Harnesses/MatchHarness` (`Services/MultiplayerService.luau`), the Cores under `Core/`. See CLAUDE.md for the full layout.
 
 **The judge** (`src/ServerStorage/Server/Controllers/RunController/`, stepped by `Harnesses/RunHarness`):
 - Each heartbeat runs `updatePositionAudit`, then `updateHolding` or `processDueSteps`.
@@ -219,7 +219,7 @@ Same order, all on the winning mode.
   disconnect aborts the rival's run, clears their ghost floor and really requeues them; no match forming
   mid-run; a host timeout and a ready check before the song starts; the pause block keyed on an active run; a
   party code cannot pull in a busy host; failed runs pay reduced coins and do not rank or count
-  (`Backend.applySongComplete`, `RewardService`, `LeaderboardService`); co-op shows TEAM CLEAR only if both
+  (`Core/RunResults`, `RewardService`, `LeaderboardService`); co-op shows TEAM CLEAR only if both
   cleared and battle ignores a failed player's frozen score; a guest gets a message for a song they do not own
   and the host's list greys it out. Extract the match rules into a pure module so fake players can test them.
   Then run the 2-client test (section 9).

@@ -105,9 +105,20 @@ src/
     Inits/Priority/CoreInit        turns player join and leave and character spawns into Network/Signals (runs first)
     Inits/Priority/NetworkInit     creates every RemoteEvent from RemoteContract, builds the ByteNet packets and
                                    starts ObjectScope
+    Inits/Priority/DataInit        loads each player's profile on join, releases it on leave, autosaves on TickClock;
+                                   Get() hands out PlayerDataService, ObserveLoaded(fn) each loaded profile
     Inits/Doors/                   one per system (Shop, Rewards, Profile, Match, Market, World, Onboarding, Run):
                                    binds its asks on NetworkController and hands each to its owner
-    Inits/Backend                  wires the Services together; owns profile sync, purchases, emotes
+    Inits/Systems                  starts the Cores and MatchHarness
+    Core/                          one singleton per system, each owning its services (Start() is idempotent):
+                                   Rewards (payouts, codes), Shop (equip, cosmetic and song purchases, Robux),
+                                   ProfileView (builds the client's profile view and pushes it), World (cosmetics on
+                                   the character, stations, the arena each player sees), Leaderboards (boards,
+                                   league, podium, leaderstats), Market, Onboarding, Funnels, and RunResults (what a
+                                   finished run pays, ranks and reports to the match)
+    Data/                          the one writer of each profile record: Wallet (coins), Songs (unlocks),
+                                   Preferences (play mode, stage marks, ability loadout, settings, timing offset)
+    Harnesses/MatchHarness         owns MultiplayerService: adds each loaded player, clears them on leave
     Inits/RunInit                  starts RunHarness
     Harnesses/RunHarness           players and their runs: starts a song solo or for a match, pauses, ends a run on
                                    leave, and steps every run's judge each Heartbeat
@@ -119,7 +130,7 @@ src/
     Inits/BootLog                  a boot log line
     Inits/World/                   the island's tagged props: photo-pose flowers, star flashes, sparks, teleport doors,
                                    the band switch (a part tagged BandSwitch flips its parent's Active attribute)
-    Services/                      classes constructed with .new(), not singletons
+    Services/                      classes constructed with .new() by the Core or harness that owns them
       PlayerDataService            profiles on ProfileStore (session-locked), schema migration, the old-store import
       ProfileViewService           replicates each player's profile view through Replica, changed keys only
       RewardService                song payouts, achievements, XP, daily challenges, the play-time gifts
@@ -253,12 +264,12 @@ ObjectScope; there is no Knit and no Janitor, and don't introduce another framew
   A module that needs every player calls `CoreInit.ObservePlayers(fn)` (the players already here,
   then each new one) and listens to `Player.OnPlayerRemoving`; on the client,
   `CoreInit.ObserveCharacter(fn)` or `Character.OnCharacterAdded`.
-- **Services are classes.** `PlayerDataService.new()`, `RewardService.new(playerDataService)`.
-  The `Backend` init constructs them once and holds them.
-- **Inits reach each other by require.** The run's `Context` gets the Backend through
-  `BackendInit.Get()`, which stays nil until Backend's `Start()` has wired every service. There
-  are no globals. If you need a new cross-init dependency, hang it off the `Backend` table or
-  expose a getter the same way.
+- **Services are classes, each owned by one Core.** `RewardService.new(playerData)` is built once, by
+  the Core that owns it (`Core/Rewards` holds it as `Rewards.Service`), and everyone else reaches it
+  through that Core. A door decides nothing: it resolves the player and calls the owner. Each Core's
+  `Start()` is idempotent, and `Inits/Systems` starts them all.
+- **Modules reach each other by require.** A Core is a module-level singleton, so requiring it is
+  enough, and `DataInit.Get()` hands out the profiles. There are no globals.
 - **Every Shared module lives in a folder**, never loose at the root of `Shared`. Put a new one in
   the folder it belongs to (`Core`, `Gameplay`, `Floor`, `Music`, `Configurations`, `Avatar`,
   `Network`, `Utility`, `Catalogs`, `Policies`), or make a new folder when none fits.
@@ -288,7 +299,7 @@ ObjectScope; there is no Knit and no Janitor, and don't introduce another framew
 ```lua
 NetworkController.On("SomeEvent", function(player: Player, payload: any)
 	-- payload.someId is already a string
-	local ok, reason = backend.Something:doIt(player, payload.someId)
+	local ok, reason = Something.DoIt(player, payload.someId)
 
 	NetworkController.SendTo(player, "SomeResult", { ok = ok, reason = reason })
 end)
@@ -355,7 +366,16 @@ under `src/`.
 - `:get(player)` returns the live table. Mutate it, then call `:markDirty(player)`. ProfileStore saves
   every session on its own timer and when the session ends on leave; dirty sessions are also saved
   every 60 s, and `:save(player)` forces one after a purchase.
-- **The client never gets the raw profile.** `Backend.syncProfile` builds a view of it and
+- `Inits/Priority/DataInit` loads a profile as its player joins and releases it as they leave. Read one
+  with `DataInit.Get():get(player)`, and wait for it with `DataInit.ObserveLoaded(fn)` (the profiles
+  already loaded, then each new one), not on the join itself.
+- **Each record has one writer** under `Server/Data`: `Wallet` for coins, `Songs` for unlocks,
+  `Preferences` for the player's own choices. Write through it, never to the key directly, so a rule
+  about a record lives in one place.
+- `:markDirty` fires `Data.OnProfileChanged`, which the profile view, the arena and the leaderstats
+  follow, so a write needs no push of its own. `ProfileView.Sync(player)` pushes at once, for an answer
+  that must not reach the client before the view.
+- **The client never gets the raw profile.** `Core/ProfileView` builds a view of it and
   `ProfileViewService` replicates that view through Replica, sending only the top-level keys that
   changed. On the client, `Core/ClientProfile.Observe(fn)` hands a reader the whole view now and after
   each change (a fresh copy, at most once a frame).
@@ -420,7 +440,8 @@ See [docs/UI_STYLE.md](docs/UI_STYLE.md) before changing how anything looks.
 - Prefer early returns and guard clauses to nested `if`s.
 - Tag warnings with the game name: `warn("[DanceDanceStep] ...")`.
 - Clear per-player tables on `Player.OnPlayerRemoving`. Every service that keys state by `Player` already
-  has a `:clear(player)`; call it from the existing handler in `Backend` or `RunHarness`.
+  has a `:clear(player)`; call it from the `Player.OnPlayerRemoving` handler of the Core or harness
+  that owns it.
 - Wrap `DataStore`, `MarketplaceService` and asset loads in `pcall` and handle the failure path.
 - Don't invent Roblox APIs.
 

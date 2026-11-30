@@ -23,11 +23,14 @@ local LifeGauge = require(Shared:WaitForChild("Gameplay"):WaitForChild("LifeGaug
 local CoreRules = require(Shared:WaitForChild("Core"):WaitForChild("CoreRules"))
 local ArrivalLedger = require(Shared:WaitForChild("Core"):WaitForChild("ArrivalLedger"))
 local SongSchema = require(Shared:WaitForChild("Music"):WaitForChild("SongSchema"))
-local BackendInit = require(Server.Inits.Backend)
 local Signals = require(Server.Network.Signals).Server
 local NetworkController = require(Server.Network.NetworkController)
 local CoreInit = require(Server.Inits.Priority.CoreInit)
 local RunController = require(Server.Controllers.RunController)
+local Onboarding = require(Server.Core.Onboarding)
+local ProfileView = require(Server.Core.ProfileView)
+local World = require(Server.Core.World)
+local Funnels = require(Server.Core.Funnels)
 local Audit = require(Server.Controllers.RunController.Audit)
 local Context = require(Server.Controllers.RunController.Context)
 local Judge = require(Server.Controllers.RunController.Judge)
@@ -36,7 +39,7 @@ local TimingOffsets = require(Server.Controllers.RunController.TimingOffsets)
 local ARRIVAL_CONFIG = Context.ARRIVAL_CONFIG
 local HIGHWAY_LAYOUT = Context.HIGHWAY_LAYOUT
 local abilityService = Context.abilityService
-local getBackend = Context.getBackend
+local matchmaker = Context.matchmaker
 local getPlayerBoardCoord = Audit.getPlayerBoardCoord
 local getProfile = Context.getProfile
 local logRunStep = Context.logRunStep
@@ -88,14 +91,7 @@ end
 
 -- Per-player payload: each song carries locked state + unlock requirement.
 local function sendSongCatalog(player: Player)
-	local backend = getBackend()
-
-	if backend ~= nil and backend.sendSongCatalog ~= nil then
-		backend.sendSongCatalog(player)
-		return
-	end
-
-	NetworkController.SendTo(player, "SongCatalog", SongCollection.buildCatalogPayload(nil))
+	ProfileView.SendSongCatalog(player)
 end
 
 -- A shared start time puts every player in a match on the same beat.
@@ -137,14 +133,8 @@ local function startSession(player: Player, songId: string?, sharedStartTime: nu
 	-- whatever shape the floor is.
 	map = mapForLayout(map, if coreMode == CoreRules.Modes.Highway then HIGHWAY_LAYOUT else layoutId)
 
-	local backend = getBackend()
-	local multiplayer = if backend ~= nil then backend.Multiplayer else nil
 	local now = os.clock()
-	local slot, slotCount = 1, 1
-
-	if multiplayer ~= nil then
-		slot, slotCount = multiplayer:getFloorFor(player)
-	end
+	local slot, slotCount = matchmaker:getFloorFor(player)
 
 	local origin = Board.originFor(slot, slotCount)
 	local rivalOrigin = if slotCount == 2 then Board.originFor(3 - slot, slotCount) else nil
@@ -224,22 +214,18 @@ local function startSession(player: Player, songId: string?, sharedStartTime: nu
 	abilityService:begin(player, started, if profile ~= nil then profile.abilityLoadout else nil, not started.tutorial)
 	logRunStep(player, started, "started", "tutorial_started")
 
-	if not started.tutorial and backend ~= nil and backend.Funnels ~= nil then
-		backend.Funnels:onboarding(player, "first_song_started")
+	if not started.tutorial then
+		Funnels.Service:onboarding(player, "first_song_started")
 	end
 
-	if backend ~= nil and backend.Multiplayer ~= nil then
-		backend.Multiplayer:updateScore(player, 0, 0, 0)
-	end
+	matchmaker:updateScore(player, 0, 0, 0)
 end
 
 -- Starts one song for everyone in a match, on the same start time.
 local function startMatchSong(players: { Player }, songId: string?)
 	local startTime = os.clock() + Timing.CountdownSeconds
-	local backend = getBackend()
-
-	if backend ~= nil and backend.Multiplayer ~= nil and players[1] ~= nil then
-		backend.Multiplayer:resetMatch(players[1])
+	if players[1] ~= nil then
+		matchmaker:resetMatch(players[1])
 	end
 
 	for _, matchPlayer in players do
@@ -251,13 +237,7 @@ end
 
 -- Only the host picks or restarts a song in a match; it starts for both players.
 local function getMatchPlayers(player: Player): { Player }
-	local backend = getBackend()
-
-	if backend ~= nil and backend.Multiplayer ~= nil then
-		return backend.Multiplayer:getMatchPlayers(player)
-	end
-
-	return { player }
+	return matchmaker:getMatchPlayers(player)
 end
 
 local function restart(player: Player)
@@ -280,7 +260,6 @@ end
 -- nothing; a match run cannot be left, or the rival would be stranded.
 local function returnToHub(player: Player)
 	local state = sessions[player]
-	local backend = getBackend()
 
 	if state ~= nil and not state.completed then
 		if #getMatchPlayers(player) > 1 then
@@ -290,14 +269,12 @@ local function returnToHub(player: Player)
 		endRun(player)
 
 		-- Walking out of the lesson is skipping it.
-		if state.tutorial and backend ~= nil and backend.Onboarding ~= nil then
-			backend.Onboarding:completeTutorial(player, false)
+		if state.tutorial then
+			Onboarding.Service:completeTutorial(player, false)
 		end
 	end
 
-	if backend ~= nil and backend.Stations ~= nil then
-		backend.Stations:returnToHub(player)
-	end
+	World.Stations:returnToHub(player)
 end
 
 -- Pause / resume (issue 041): freezes the beat timeline by shifting the session
@@ -310,15 +287,11 @@ local function setPaused(player: Player, payload: any)
 		return
 	end
 
-	local backend = getBackend()
+	local status = matchmaker:buildStatusFor(player)
 
-	if backend ~= nil and backend.Multiplayer ~= nil then
-		local status = backend.Multiplayer:buildStatusFor(player)
-
-		if type(status) == "table" and status.playerCount == 2 then
-			-- No pausing in competitive/co-op play.
-			return
-		end
+	-- No pausing in competitive or co-op play.
+	if type(status) == "table" and status.playerCount == 2 then
+		return
 	end
 
 	local wantPaused = payload.paused == true
@@ -375,13 +348,12 @@ local function startTutorial(player: Player, payload: any)
 	end
 
 	local state = sessions[player]
-	local backend = getBackend()
 
 	if (state ~= nil and not state.completed) or #getMatchPlayers(player) > 1 then
 		return
 	end
 
-	if backend == nil or backend.Onboarding == nil or not backend.Onboarding:canStartDrill(player, payload.drill) then
+	if not Onboarding.Service:canStartDrill(player, payload.drill) then
 		return
 	end
 
@@ -395,15 +367,17 @@ local function skipTutorial(player: Player)
 		endRun(player)
 	end
 
-	local backend = getBackend()
-
-	if backend ~= nil and backend.Onboarding ~= nil then
-		backend.Onboarding:completeTutorial(player, false)
-	end
+	Onboarding.Service:completeTutorial(player, false)
 end
 
 function RunHarness.get(player: Player): any?
 	return sessions[player]
+end
+
+function RunHarness.isInRun(player: Player): boolean
+	local state = sessions[player]
+
+	return state ~= nil and not state.completed
 end
 
 -- An operator's song (Cmdr's playsong): started whether or not it is unlocked, for the
@@ -478,15 +452,6 @@ function RunHarness.Start()
 					processDueSteps(player, state, now)
 				end
 			end
-		end
-	end)
-
-	-- Backend may start after the harness, so its run check is handed over once it exists.
-	BackendInit.Observe(function(backend: any)
-		backend.isInRun = function(player: Player): boolean
-			local state = sessions[player]
-
-			return state ~= nil and not state.completed
 		end
 	end)
 

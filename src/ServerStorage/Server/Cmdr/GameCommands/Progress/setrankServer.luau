@@ -1,23 +1,21 @@
 local ServerStorage = game:GetService("ServerStorage")
 
+local Server = ServerStorage:WaitForChild("Server")
+local DataInit = require(Server.Inits.Priority.DataInit)
+
 return function(_context: any, players: { Player }, rank: number): string
-	local backend = require(ServerStorage.Server.Inits.Backend).Get()
-
-	if backend == nil then
-		return "The Backend has not started yet."
-	end
-
 	if rank < 1 then
 		return "A rank starts at 1."
 	end
 
+	local playerData = DataInit.Get()
+
 	for _, player in players do
-		local profile = backend.PlayerData:get(player)
+		local profile = playerData:get(player)
 
 		if profile ~= nil then
 			profile.rank = rank
-			backend.PlayerData:markDirty(player)
-			backend.syncProfile(player)
+			playerData:markDirty(player)
 		end
 	end
 

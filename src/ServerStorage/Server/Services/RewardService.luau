@@ -16,6 +16,7 @@ local StagePassCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("S
 local CosmeticsCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
 local ShopCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("ShopCatalog"))
 local ScoreSummary = require(Shared:WaitForChild("Core"):WaitForChild("ScoreSummary"))
+local Wallet = require(game:GetService("ServerStorage"):WaitForChild("Server").Data.Wallet)
 
 -- ClaimReward ids for the day's challenges: "daily:" then the challenge id.
 local DAILY_REWARD_PATTERN = "^daily:(.+)$"
@@ -105,7 +106,7 @@ function RewardService:_claimTimeReward(player: Player, profile: any, tier: Time
 		}
 	end
 
-	profile.softCurrency += tier.coins
+	Wallet.Add(profile, tier.coins)
 	self.playerDataService:markDirty(player)
 
 	return true, "claimed", {
@@ -222,7 +223,7 @@ function RewardService:applySongSummary(player: Player, summary: any)
 	local rewards = {}
 	local songCoins = Economy.Rewards.SongComplete
 		* (if profile.passes[DOUBLE_COINS_PASS] == true then PERK_MULTIPLIER else 1)
-	profile.softCurrency += songCoins
+	Wallet.Add(profile, songCoins)
 	table.insert(rewards, {
 		type = "soft_currency",
 		amount = songCoins,
@@ -276,7 +277,7 @@ function RewardService:applySongSummary(player: Player, summary: any)
 
 			if achievement ~= nil then
 				if achievement.reward == "soft_currency" then
-					profile.softCurrency += achievement.rewardAmount or 0
+					Wallet.Add(profile, achievement.rewardAmount or 0)
 				elseif type(achievement.reward) == "string" and string.sub(achievement.reward, 1, 9) == "cosmetic:" then
 					local cosmeticId = string.sub(achievement.reward, 10)
 					profile.cosmetics[cosmeticId] = true
@@ -337,7 +338,7 @@ function RewardService:applySongSummary(player: Player, summary: any)
 		local rank = RankCatalog.Ranks[rankBefore + 1]
 
 		profile.rank = rankBefore + 1
-		profile.softCurrency += Economy.Rewards.RankUp
+		Wallet.Add(profile, Economy.Rewards.RankUp)
 		table.insert(rewards, {
 			type = "soft_currency",
 			amount = Economy.Rewards.RankUp,
@@ -419,7 +420,7 @@ function RewardService:_turnDaily(player: Player, profile: any, dayKey: number)
 
 		for _, challenge in DailyChallenges.rollDaily(daily.key) do
 			if DailyChallenges.isComplete(challenge, daily.progress) and rewarded[challenge.id] ~= true then
-				profile.softCurrency += challenge.reward
+				Wallet.Add(profile, challenge.reward)
 			end
 		end
 	end
@@ -447,7 +448,7 @@ function RewardService:_claimDaily(player: Player, profile: any, challengeId: st
 		end
 
 		profile.daily.rewarded[challenge.id] = true
-		profile.softCurrency += challenge.reward
+		Wallet.Add(profile, challenge.reward)
 		self.playerDataService:markDirty(player)
 
 		return true, "claimed", {
@@ -540,7 +541,7 @@ function RewardService:claimReward(player: Player, rewardId: string, now: number
 		profile.cosmetics[SocialRewards.GroupCosmeticId] = true
 	end
 
-	profile.softCurrency += amount
+	Wallet.Add(profile, amount)
 	self.playerDataService:markDirty(player)
 
 	return true, "claimed", {
@@ -591,7 +592,7 @@ function RewardService:claimPassTier(player: Player, tier: number, row: string)
 	local reward = StagePassCatalog.Tiers[tier][row]
 
 	if reward.kind == "coins" then
-		profile.softCurrency = (profile.softCurrency or 0) + (reward.amount or 0)
+		Wallet.Add(profile, (reward.amount or 0))
 	elseif reward.kind == "cosmetic" and reward.cosmeticId ~= nil and CosmeticsCatalog.getItem(reward.cosmeticId) ~= nil then
 		profile.cosmetics[reward.cosmeticId] = true
 	else
@@ -665,7 +666,7 @@ function RewardService:grantSetRoadStep(player: Player, step: number)
 	local reward
 
 	if profile.cosmetics[entry.cosmeticId] == true then
-		profile.softCurrency += ShopCatalog.SetRoad.ownedRefund
+		Wallet.Add(profile, ShopCatalog.SetRoad.ownedRefund)
 		reward = { type = "soft_currency", amount = ShopCatalog.SetRoad.ownedRefund, reason = "set_road_owned" }
 	else
 		profile.cosmetics[entry.cosmeticId] = true

@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local Catalogs = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs")
 local LeagueCatalog = require(Catalogs:WaitForChild("LeagueCatalog"))
 local DataStoreRetry = require(script.Parent.DataStoreRetry)
+local Wallet = require(game:GetService("ServerStorage"):WaitForChild("Server").Data.Wallet)
 
 local STORE_PREFIX = "DanceDanceStepLeague_"
 local RETRY_OPTIONS: DataStoreRetry.Options = { attempts = 3, baseDelaySeconds = 1 }
@@ -162,7 +163,7 @@ function LeagueService._rollover(self: LeagueService, player: Player, profile: a
 		local coins = LeagueCatalog.CoinsFor[move]
 		local step = if move == "up" then 1 elseif move == "down" then -1 else 0
 
-		profile.softCurrency += coins
+		Wallet.Add(profile, coins)
 		state.result = { week = lastWeek, tier = lastTier, rank = rank, of = #rows, move = move, coins = coins }
 		state.tier = LeagueCatalog.clampTier(lastTier + step)
 	end

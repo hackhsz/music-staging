@@ -25,8 +25,11 @@ return {
 		},
 
 		Data = {
-			-- (player) a service changed the player's profile outside a request, so the
-			-- profile view should follow. Fired by OnboardingService.
+			-- (player, profile) the player's profile loaded and can be read and written.
+			-- Fired by Inits/Priority/DataInit; listen through DataInit.ObserveLoaded.
+			OnProfileLoaded = Signal.new(),
+			-- (player) something changed the player's profile (PlayerDataService:markDirty),
+			-- so the profile view, the arena and the leaderstats follow it.
 			OnProfileChanged = Signal.new(),
 		},
 

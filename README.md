@@ -53,7 +53,7 @@ src/
                                 Gameplay/, Floor/, Music/ (charts and the song catalog), Configurations/, Avatar/,
                                 Network/ (RemoteContract), Catalogs/, Policies/, Packages/ and Utility/
   ReplicatedStorage/Client/     Inits/ (Main wiring and the client inits), plus UI, Input, Controllers and Network layers and the view, audio and VFX controllers
-  ServerStorage/Server/         Network/ (NetworkController, Signals), Inits/ (NetworkInit, Backend, RunInit, Doors/...), Harnesses/ (RunHarness), Controllers/ (RunController, the judge) plus Services/ (classes, constructed in Backend)
+  ServerStorage/Server/         Network/ (NetworkController, Signals), Inits/ (NetworkInit, DataInit, Systems, RunInit, Doors/...), Core/ (one singleton per system), Data/ (the writer of each profile record), Harnesses/ (RunHarness, MatchHarness), Controllers/ (RunController, the judge) plus Services/ (classes, constructed by their Core)
   ServerStorage/Tests/          specs for the pure Shared modules
 docs/                           the design plan, progression spec, hub layout, UI style, changelog
 scripts/                        hygiene check and git hook setup
@@ -69,12 +69,12 @@ tools/scripts/                  image helpers for UI art
   player and character events into the `Network/Signals` registry on each side, so no other module
   connects to `Players`.
 - **The server inits.** `NetworkInit` (priority) creates the RemoteEvents and starts
-  `Network/NetworkController`, the one listener, which rate limits and checks every ask. `Backend` wires the
-  services together and owns profiles and purchases, the doors under `Inits/Doors` bind each system's asks,
-  `RunHarness` holds every player's run and steps the `RunController` judge, and `FeatureRegistry` loads the
-  catalogs so they validate at boot. The run reaches the Backend through `BackendInit.Get()`, a door through
-  `BackendInit.Observe`;
-  there are no globals.
+  `Network/NetworkController`, the one listener, which rate limits and checks every ask. `DataInit` (priority)
+  loads and saves profiles, `Systems` starts the Cores under `Core/` (one per system, each owning its
+  services), the doors under `Inits/Doors` bind each system's asks and hand them to the owner, `RunHarness`
+  holds every player's run and steps the `RunController` judge, `MatchHarness` holds the matches, and
+  `FeatureRegistry` loads the catalogs so they validate at boot. Modules reach each other by require; there
+  are no globals.
 - **The network contract is a table.** `Shared/Network/RemoteContract.luau` declares every event, its
   direction, its payload (for an ask, the type of each key) and its rate limit. Entries are keyed by
   name, so adding one is safe anywhere in the table.

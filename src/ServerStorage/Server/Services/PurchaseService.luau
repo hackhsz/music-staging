@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Server = ServerStorage:WaitForChild("Server")
 local ShopCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("ShopCatalog"))
 local Signals = require(Server.Network.Signals).Server
+local Wallet = require(ServerStorage:WaitForChild("Server").Data.Wallet)
 
 -- Receipts are kept so a retried ProcessReceipt never grants twice; the oldest go past this.
 local MAX_RECEIPTS = 100
@@ -163,7 +164,7 @@ function PurchaseService._grant(self: PurchaseService, player: Player, profile: 
 	local rewards = self.rewardService
 
 	if grant.kind == "coins" then
-		profile.softCurrency += grant.offer.coins
+		Wallet.Add(profile, grant.offer.coins)
 		return grant.offer.id
 	end
 
@@ -178,7 +179,7 @@ function PurchaseService._grant(self: PurchaseService, player: Player, profile: 
 	local offer = grant.offer
 	local grants = offer.grants
 
-	profile.softCurrency += grants.coins or 0
+	Wallet.Add(profile, grants.coins or 0)
 
 	for _, cosmeticId in grants.cosmetics or {} do
 		profile.cosmetics[cosmeticId] = true

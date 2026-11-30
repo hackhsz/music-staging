@@ -11,6 +11,7 @@ place; until then everything sits under Unreleased.
 
 ### Changed
 
+- The server's `Backend` init is gone. Profiles load and save in `Inits/Priority/DataInit`; each system is a Core under `Server/Core` that owns its services (Rewards, Shop, ProfileView, World, Leaderboards, Market, Onboarding, Funnels, RunResults); matches belong to `Harnesses/MatchHarness`; and coins, song unlocks and preferences are written only through `Server/Data` (`Wallet`, `Songs`, `Preferences`). Any profile write now refreshes the client's view, the arena and the leaderstats by itself.
 - Cmdr is in: F2 opens the command panel in Studio and for testers (`Shared/Configurations/Testers`), and the server refuses commands from anyone else. Besides Cmdr's own, `givecoins`, `unlocksong`, `playsong` and `setrank` help test a feature without playing up to it.
 - The island's spark pad gives a player one set of sparks however often they touch it (it looked for earlier sparks on the root but added them to the foot), and forgets a player when their character goes.
 - The 12 scripts that ran outside the boot are code under `src/` now and are disabled in the place: the Menu's featured stage card, window-open burst and ribbon drift (`UI/Screens/FeaturedStage`, `MenuOpenFx`, `MenuDrift`), the six speaker loops (`Inits/LoopAnimations`, tag `LoopAnimation`), the band rings and their switch (`Inits/BandRings`, `World/BandSwitch`, tags `BandRing` and `BandSwitch`). The rings and speakers now animate only near the camera and on screen.

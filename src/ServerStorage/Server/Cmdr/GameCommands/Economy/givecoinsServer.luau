@@ -1,21 +1,22 @@
 local ServerStorage = game:GetService("ServerStorage")
 
-return function(_context: any, players: { Player }, amount: number): string
-	local backend = require(ServerStorage.Server.Inits.Backend).Get()
+local Server = ServerStorage:WaitForChild("Server")
+local DataInit = require(Server.Inits.Priority.DataInit)
+local Wallet = require(Server.Data.Wallet)
 
-	if backend == nil then
-		return "The Backend has not started yet."
-	end
+return function(_context: any, players: { Player }, amount: number): string
+	local playerData = DataInit.Get()
+	local given = 0
 
 	for _, player in players do
-		local profile = backend.PlayerData:get(player)
+		local profile = playerData:get(player)
 
 		if profile ~= nil then
-			profile.softCurrency = math.max(0, (profile.softCurrency or 0) + amount)
-			backend.PlayerData:markDirty(player)
-			backend.syncProfile(player)
+			Wallet.Add(profile, amount)
+			playerData:markDirty(player)
+			given += 1
 		end
 	end
 
-	return ("Gave %d coins to %d player(s)."):format(amount, #players)
+	return ("Gave %d coins to %d player(s)."):format(amount, given)
 end

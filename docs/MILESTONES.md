@@ -19,7 +19,7 @@ A working map from deliverable to the code and docs that cover it. It is a propo
 
 | Deliverable | Code | Docs |
 | --- | --- | --- |
-| 1a. Music and gameplay framework | `Shared/` (`Board`, `Timing`, `RhythmSession`, `SongSchema`, `SongMapCatalog`), `RemoteContract`, `NetworkController`, `Backend` | Master Plan, `CLAUDE.md` |
+| 1a. Music and gameplay framework | `Shared/` (`Board`, `Timing`, `RhythmSession`, `SongSchema`, `SongMapCatalog`), `RemoteContract`, `NetworkController`, `DataInit` and the Cores | Master Plan, `CLAUDE.md` |
 | 1b. Input sync and rhythm mechanic | `RunController` (the judge), `HitValidator`, `Timing` (stand-and-wait judging, four difficulties), `InputController`, `AudioController`, calibration offsets | Master Plan pillars, UI Requirements §3.4 |
 | 2a. Progression and rewards | `RewardService`, `Progression`, `PlayerLevels`, `Scoring`, `ScoreSummary`, `PlayerDataService`, `LeaderboardService` | Player Progression & Mastery |
 | 2b. Social and lobby | `MultiplayerService`, `MultiplayerModes`, `PracticeLobbyCatalog`, hub stations | Hub Layout, Master Plan (coop/PvP) |

@@ -1,5 +1,5 @@
 --!strict
--- Replicates each player's profile view (what Backend.syncProfile builds) to that
+-- Replicates each player's profile view (what Core/ProfileView builds) to that
 -- player through Replica. A push sends only the top-level keys that changed since the
 -- last one, so a coin change no longer resends the stage list and the pass tiers.
 local ServerStorage = game:GetService("ServerStorage")

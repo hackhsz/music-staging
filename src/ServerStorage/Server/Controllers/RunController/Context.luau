@@ -1,5 +1,5 @@
--- What every part of a run shares: the Backend once it is wired, the player's profile,
--- the one AbilityService and the floor settings the judge reads.
+-- What every part of a run shares: the player's profile, the funnels, the matchmaker, the
+-- one AbilityService and the floor settings the judge reads.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -9,7 +9,9 @@ local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 local BoardLayouts = require(Shared:WaitForChild("Floor"):WaitForChild("BoardLayouts"))
 local ArrivalLedger = require(Shared:WaitForChild("Core"):WaitForChild("ArrivalLedger"))
 local AbilityService = require(Server.Services.AbilityService)
-local BackendInit = require(Server.Inits.Backend)
+local DataInit = require(Server.Inits.Priority.DataInit)
+local Funnels = require(Server.Core.Funnels)
+local MatchHarness = require(Server.Harnesses.MatchHarness)
 
 local abilityService = AbilityService.new()
 
@@ -18,30 +20,20 @@ local HIGHWAY_LAYOUT = "lanes4"
 local HIGHWAY_LANES = BoardLayouts.get(HIGHWAY_LAYOUT).columns
 local ARRIVAL_CONFIG: ArrivalLedger.Config = Timing.Arrival
 
-local function getBackend()
-	return BackendInit.Get()
-end
+local matchmaker = MatchHarness.Service
 
 -- The lesson counts toward the onboarding funnel; every other run is a session of
 -- the run funnel.
 local function logRunStep(player: Player, state: any, runStep: string, lessonStep: string?)
-	local backend = getBackend()
-
-	if backend == nil or backend.Funnels == nil then
-		return
-	end
-
 	if not state.tutorial then
-		backend.Funnels:step(player, "run", state.funnelSessionId, runStep)
+		Funnels.Service:step(player, "run", state.funnelSessionId, runStep)
 	elseif lessonStep ~= nil then
-		backend.Funnels:onboarding(player, lessonStep)
+		Funnels.Service:onboarding(player, lessonStep)
 	end
 end
 
 local function getProfile(player: Player)
-	local backend = getBackend()
-
-	return backend ~= nil and backend.PlayerData ~= nil and backend.PlayerData:get(player) or nil
+	return DataInit.Get():get(player)
 end
 
 return {
@@ -49,7 +41,7 @@ return {
 	HIGHWAY_LAYOUT = HIGHWAY_LAYOUT,
 	HIGHWAY_LANES = HIGHWAY_LANES,
 	ARRIVAL_CONFIG = ARRIVAL_CONFIG,
-	getBackend = getBackend,
+	matchmaker = matchmaker,
 	logRunStep = logRunStep,
 	getProfile = getProfile,
 }

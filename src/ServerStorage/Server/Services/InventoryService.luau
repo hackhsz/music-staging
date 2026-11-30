@@ -2,6 +2,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CosmeticsCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
+local Wallet = require(game:GetService("ServerStorage"):WaitForChild("Server").Data.Wallet)
 
 local InventoryService = {}
 InventoryService.__index = InventoryService
@@ -43,7 +44,7 @@ function InventoryService:purchase(player: Player, cosmeticId: string): (boolean
 			return false, "insufficient_funds"
 		end
 
-		profile.softCurrency -= price
+		Wallet.Add(profile, -(price))
 		profile.cosmetics[cosmeticId] = true
 		self.playerDataService:markDirty(player)
 

@@ -13,10 +13,11 @@ local FeverSystem = require(Shared:WaitForChild("Gameplay"):WaitForChild("FeverS
 local LifeGauge = require(Shared:WaitForChild("Gameplay"):WaitForChild("LifeGauge"))
 local CoreRules = require(Shared:WaitForChild("Core"):WaitForChild("CoreRules"))
 local NetworkController = require(Server.Network.NetworkController)
+local RunResults = require(Server.Core.RunResults)
 local Context = require(script.Parent.Context)
 
 local abilityService = Context.abilityService
-local getBackend = Context.getBackend
+local matchmaker = Context.matchmaker
 local logRunStep = Context.logRunStep
 
 -- One line per run, so a playtest can be read back without instrumenting the
@@ -142,11 +143,7 @@ local function finalizeStep(player: Player, state: any, step: any, stepIndex: nu
 		logRunStep(player, state, "halfway")
 	end
 
-	local backend = getBackend()
-
-	if backend ~= nil and backend.Multiplayer ~= nil then
-		backend.Multiplayer:updateScore(player, state.scoreState.score, state.scoreState.combo, state.hype)
-	end
+	matchmaker:updateScore(player, state.scoreState.score, state.scoreState.combo, state.hype)
 
 	NetworkController.SendTo(player, "HitResult", {
 		stepIndex = stepIndex,
@@ -167,7 +164,7 @@ local function finalizeStep(player: Player, state: any, step: any, stepIndex: nu
 	})
 
 	-- The rival watches this floor, so they get the verdict too.
-	local rival = if backend ~= nil and backend.Multiplayer ~= nil then backend.Multiplayer:getRivalFor(player) else nil
+	local rival = matchmaker:getRivalFor(player)
 
 	if rival ~= nil then
 		NetworkController.SendTo(rival, "RivalResult", {
@@ -209,16 +206,8 @@ local function finalizeStep(player: Player, state: any, step: any, stepIndex: nu
 		if RunService:IsStudio() then
 			print(playtestLine(player, state, summary))
 		end
-		local rewards = {}
-		local multiplayerStatus = nil
-
-		if backend ~= nil then
-			rewards = backend.applySongComplete(player, summary)
-
-			if backend.Multiplayer ~= nil then
-				multiplayerStatus = backend.Multiplayer:buildStatusFor(player)
-			end
-		end
+		local rewards = RunResults.Apply(player, summary)
+		local multiplayerStatus = matchmaker:buildStatusFor(player)
 
 		NetworkController.SendTo(player, "SongComplete", {
 			summary = summary,
