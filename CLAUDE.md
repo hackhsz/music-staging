@@ -420,7 +420,7 @@ of three modules: `init` (the class the controllers call, whose methods set stat
 nil until data arrives so the designer's words show first) and `FusionTemplate` (finds the template's nodes
 by name and binds them to the Values, never knowing where the data comes from). Animations stay in `init` and
 are never bound, so no property has two writers; buttons go through `Master/Button.hydrate`. In Studio,
-`ServerStorage.Tools.UIPreview` puts a template in StarterGui to edit it in place (docs/UI_STYLE.md). The song picker, the stage screens and the run HUD still bind their templates the older way, holding nodes on fields and setting them directly; they move to this pattern one at a time.
+`ServerStorage.Tools.UIPreview` puts a template in StarterGui to edit it in place (docs/UI_STYLE.md). The song picker and the run HUD still bind their templates the older way, holding nodes on fields and setting them directly; they move to this pattern one at a time.
 
 The arena is the other way round: it is parts in `Workspace.Arena`,
 authored once from `World/` and edited in Studio, and the `StageBlockoutRenderer` init only binds
