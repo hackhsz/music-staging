@@ -21,7 +21,7 @@ local StepPad = require(script.Run.Pad.StepPad)
 local BUILT_GUI_NAME = "Built"
 
 export type HUD = {
-	-- The layer the code-built pieces (hints, step keys, song bar) draw in.
+	-- The layer the code-built pieces (step keys, song bar) draw in.
 	gui: ScreenGui,
 	run: AuthoredRunHud.AuthoredRunHud,
 	hints: HintBar.HintBar,
@@ -75,7 +75,7 @@ function HUD.build(windows: MenuScreen.MenuScreen): HUD
 	local hud: HUD = {
 		gui = gui,
 		run = run,
-		hints = HintBar.new(gui, UiKit.authored(gameGui, "RunHint", "GuiObject"), lobbyGui),
+		hints = HintBar.new(UiKit.authored(gameGui, "RunHint", "GuiObject"), lobbyGui),
 		menu = SideMenu.new(lobbyGui, windows),
 		multiplayer = MultiplayerPanel.new(lobbyGui),
 		pad = StepPad.new(gui, padGui),
