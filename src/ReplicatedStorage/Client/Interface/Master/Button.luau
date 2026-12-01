@@ -42,6 +42,20 @@ export type Props = {
 
 local lastHoverSound = 0
 
+local function follow(scope: Fusion.Scope<any>, value: Fusion.UsedAs<boolean?>, apply: (boolean) -> ())
+	local state = scope:Computed(function(use)
+		return use(value)
+	end)
+
+	scope:Observer(state):onBind(function()
+		local current = Fusion.peek(state)
+
+		if current ~= nil then
+			apply(current)
+		end
+	end)
+end
+
 -- Lights a picked tab or a ready button. The style sheet follows the tag, but the
 -- imported NeonFill and NeonStroke are set on the instance, so they are recoloured here.
 function Button.setLit(button: GuiObject, lit: boolean)
@@ -200,41 +214,37 @@ function Button.hydrate(scope: Fusion.Scope<any>, button: GuiButton?, props: Pro
 		scope:Hydrate(button)({ [Fusion.OnEvent("Activated")] = props.OnActivated })
 	end
 
-	local function follow(value: Fusion.UsedAs<boolean?>?, apply: (boolean) -> ())
-		if value == nil then
-			return
-		end
+	if props.Lit ~= nil then
+		Button.bindLit(scope, button, props.Lit, props.Art)
+	end
 
-		local state = scope:Computed(function(use)
-			return use(value)
-		end)
-
-		scope:Observer(state):onBind(function()
-			local current = Fusion.peek(state)
-
-			if current ~= nil then
-				apply(current)
+	if props.Enabled ~= nil then
+		follow(scope, props.Enabled, function(enabled: boolean)
+			if button:IsA("ImageButton") then
+				Button.setEnabled(button, enabled)
 			end
 		end)
 	end
 
-	follow(props.Lit, function(lit: boolean)
-		local art = props.Art
-		local image = if art == nil then nil elseif lit then art.lit else art.resting
-
-		if image ~= nil and button:IsA("ImageButton") then
-			UiKit.setImage(button, image)
-		else
-			Button.setLit(button, lit)
-		end
-	end)
-	follow(props.Enabled, function(enabled: boolean)
-		if button:IsA("ImageButton") then
-			Button.setEnabled(button, enabled)
-		end
-	end)
-
 	return release
+end
+
+-- Lights any part (a button, a row, a dot) from state; nil keeps the designer's look. An image
+-- button with art for each look swaps art instead.
+function Button.bindLit(scope: Fusion.Scope<any>, part: GuiObject?, lit: Fusion.UsedAs<boolean?>, art: { lit: string?, resting: string? }?)
+	if part == nil then
+		return
+	end
+
+	follow(scope, lit, function(isLit: boolean)
+		local image = if art == nil then nil elseif isLit then art.lit else art.resting
+
+		if image ~= nil and part:IsA("ImageButton") then
+			UiKit.setImage(part, image)
+		else
+			Button.setLit(part, isLit)
+		end
+	end)
 end
 
 return Button
