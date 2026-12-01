@@ -421,7 +421,7 @@ nil until data arrives so the designer's words show first) and `FusionTemplate` 
 by name and binds them to the Values, never knowing where the data comes from). Animations stay in `init`, or
 in a helper beside it once they grow (the song picker's `BeatLoop` and `Title`), and are never bound, so no
 property has two writers; buttons go through `Master/Button.hydrate`. In Studio,
-`ServerStorage.Tools.UIPreview` puts a template in StarterGui to edit it in place (docs/UI_STYLE.md). Only the run HUD still binds its templates the older way, holding nodes on fields and setting them directly; it moves to this pattern last, piece by piece.
+`ServerStorage.Tools.UIPreview` puts a template in StarterGui to edit it in place (docs/UI_STYLE.md). Only the run HUD's top block (`PadHud`), song bar, highway HUD and note highway still bind their templates the older way, holding nodes on fields and setting them directly; they move to this pattern last.
 
 The arena is the other way round: it is parts in `Workspace.Arena`,
 authored once from `World/` and edited in Studio, and the `StageBlockoutRenderer` init only binds
