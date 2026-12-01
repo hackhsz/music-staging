@@ -2,7 +2,7 @@
 
 **What it is.** The cosmetics shop as one long scrolling page: FEATURED (the Starter Pack banner and popular passes), GAME PASSES, BEAT COIN PACKS, then STYLE (everything worn or shown off: hand items, trails, auras, arenas, moves). The four tabs across the top jump to their section and light up while it is in view. Tapping a Style card opens the item popup: the item on the pedestal with your avatar trying it on, and its buy or equip button.
 
-**Where.** `StarterGui.Menu.Root.Holder.Shop`. Bound by `UI/Screens/ShopPanel.luau` (tabs, scroll, popup) and `UI/Screens/ShopOffers.luau` (builds the page); `Controllers/ShopController.luau` builds the entries and sends purchases. Sections and offers are `Shared/Catalogs/ShopCatalog.luau`.
+**Where.** `Designer.MainFrames.MainMenu.Windows.Shop`, mounted in the Menu layer's `Root.Holder`. Bound by `Interface/Canvases/MainFrames/MainMenu/Windows/ShopPanel` (tabs, scroll, popup), whose `ShopOffers` builds the page; `Controllers/ShopController.luau` builds the entries and sends purchases. Sections and offers are `Shared/Catalogs/ShopCatalog.luau`.
 
 **Layout.** A standalone `Panel` at 1.35:1 (2:1 on touch), never larger than 980 x 740. Its height is 1.15 of the menu holder, so on a monitor it reaches past the holder to about 92% of the screen and the page shows two rows at a time (`PhoneSize` keeps it inside the holder on touch). Header row at 0.07: `TitleTag` left, `Balance` and `CloseButton` right. The tab bar (`Sidebar`, kept under its old name) at 0.135, 0.95 x 0.068, four `Pill` tabs. `Page` fills 0.225 to 0.98. `ItemPopup` covers the tabs and page (0.025, 0.135, 0.95 x 0.845): BACK top left, the pedestal and preview on the left, name, rarity, state and a `Pill` `BuyButton` on the right.
 

@@ -52,7 +52,7 @@ Tests, multiplayer fixes, content and power-ups all depend on what a "step" mean
   the chart for you (see `Controllers/AutoplayController`); clear it before the place is saved. Edit mode is fine. Studio flips between Edit and Play because
   the user drives it; if a call says the datamodel is unavailable, ask them to switch.
 - **Do not commit unless asked.** Check `git status` first: the tree has many uncommitted changes from other
-  sessions, and **another agent is editing the UI** (`src/ReplicatedStorage/Client/UI/`) and
+  sessions, and **another agent is editing the UI** (`src/ReplicatedStorage/Client/Interface/`) and
   `Controllers/LobbyController.luau`. Read the current file before editing and adapt to it; never overwrite.
 - **Edit the repo, not the place**, except for `Workspace.Arena`, which is authored in the place (see
   [UI_STYLE.md](UI_STYLE.md)). Argon syncs `src/` into Studio live when the user has it running.
@@ -60,7 +60,7 @@ Tests, multiplayer fixes, content and power-ups all depend on what a "step" mean
 
 ## 4. Current state (verify before relying on it)
 
-**Architecture.** Client is layered: `Client/UI` (screens, no remotes), `Client/Input`, `Client/Controllers`
+**Architecture.** Client is layered: `Client/Interface` (screens, no remotes), `Client/Input`, `Client/Controllers`
 (Run, Lobby, Shop, Calibration, Floor; the only code touching remotes), `Client/Network` (`NetworkController`, which every
 remote goes through), `Client/World` (arena `build` and `bind`), `Client/Inits/Main` (wiring only). Server: `Harnesses/RunHarness` and
 `Controllers/RunController` (the judge), `Harnesses/MatchHarness` (`Services/MultiplayerService.luau`), the Cores under `Core/`. See CLAUDE.md for the full layout.
@@ -126,7 +126,7 @@ its end (within `Timing.HoldReleaseGrace`), a Good if held for `Timing.HoldGoodF
 Miss. Scroll time per difficulty is `highwayLeadSeconds` in `Timing`. The floor plays along: the tile beside the
 dancer in a note's direction glows as it is about to land, presses flash it, a Perfect ripples out and Fever
 cycles the lane colours (`BoardView.renderStage`). Lane colours and directions live in `Shared/Gameplay/HighwayLanes`. Code: `Client/Controllers/HighwayController`
-and `Client/UI/Screens/NoteHighway`.
+and `Client/Interface/Canvases/HUD/Run/Highway/NoteHighway`.
 
 B fits the existing generated charts (one adjacent step per beat). B changes a design pillar (Master Plan
 pillar 2, "waiting is rewarded, chasing is punished"), so the docs change if B wins.

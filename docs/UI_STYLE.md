@@ -48,7 +48,7 @@ colours are the named tokens in `UiKit.Colors`.
 
 | Table | Where | Covers |
 |---|---|---|
-| `GRADE_STYLES` | `UI/Screens/RunHud` | The judgement popup per grade |
+| `TextStyles.Grades` | `Client/Interface/Utils/TextStyles` | The judgement popup per grade |
 | `TileState.PixelPalette` | `Shared/Floor/TileState` | Every state a floor tile can be in |
 | `VFXCatalog.Effects` | `Shared/Catalogs/VFXCatalog` | Particles and flashes per event |
 | `ArenaPalette` | `Client/World/ArenaPalette` | The arena: surfaces, the one accent, moods |
@@ -216,7 +216,7 @@ One font: Oswald Bold (`UiKit.FontFace`), `TextScaled` on. Code-built screens ge
 
 ## Layout
 
-On the dance pad the run HUD is a slim top block (`UI/Screens/PadHud`, sizes in pixels for a 720 px tall screen,
+On the dance pad the run HUD is a slim top block (`Client/Interface/Canvases/HUD/Run/Pad/PadHud`, sizes in pixels for a 720 px tall screen,
 scaled with the height) that ends above the pad's far edge, about 0.26 of the screen height:
 
 - Top left: one song card with the song and difficulty and a progress bar with the elapsed and total time.
@@ -316,7 +316,7 @@ The corners are fixed in pixels too, so they hold on a phone:
 - **Bottom centre**: the hint bar. On touch it narrows to half the width so it stays between the pad
   and the results buttons. On results it moves to the bottom left, clear of the buttons.
 
-A run hides everything that is not part of it (`HUDController.setRunActive`). Panels that are not the
+A run hides everything that is not part of it (`Interface.setRunActive`, in `Client/Interface/init`). Panels that are not the
 column (shop, song select, settings, results) are centred frames over the dark panel colour. Every tap
 target is at least 44 px (`UiKit.MinTouchTarget`).
 

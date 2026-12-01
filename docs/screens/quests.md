@@ -2,7 +2,7 @@
 
 **What it is.** Two tabs beside the title, DAILY and ACHIEVEMENTS (each with a done count). Daily: a TODAY bar (done count, coins claimed today, time to the reset), the three challenges as rows with their own icon, a progress bar and either the reward, a CLAIM button or a claimed mark, the streak with seven markers, the first-song bonus and the rank strip. Achievements: a summary, a detail card for the picked achievement (it opens on the one closest to done) and a scrolling road of medals, one per `AchievementCatalog` entry in order, three to a row, snaking.
 
-**Where.** `StarterGui.Menu.Root.Holder.Quests`. Bound by `UI/Screens/QuestsPanel.luau`; `QuestController` builds the rows from the profile.
+**Where.** `Designer.MainFrames.MainMenu.Windows.Quests`, mounted in the Menu layer's `Root.Holder`. Bound by `Interface/Canvases/MainFrames/MainMenu/Windows/QuestsPanel`; `QuestController` builds the rows from the profile.
 
 **Layout.** Album style (designs in `Encore UI Brief/screenshots/mockup-window-quests-*.png`). No style-sheet tags are used in this window.
 

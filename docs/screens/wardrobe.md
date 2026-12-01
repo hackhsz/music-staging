@@ -2,7 +2,7 @@
 
 **What it is.** The window for what the player owns: four tabs across the top: ALL, OUTFIT (wands, trails, auras), MOVES (emotes, entrances, poses) and ARENAS, the owned items as cards on the left, and the picked one on the right, tried on your avatar on the pedestal, with EQUIP or UNEQUIP. With nothing owned in a tab it reads NOTHING HERE YET and the button becomes SHOP.
 
-**Where.** `StarterGui.Menu.Root.Holder.Wardrobe`. Bound by `UI/Screens/WardrobePanel.luau`; `Controllers/WardrobeController.luau` sends the change. The tabs come from `CosmeticsCatalog.WardrobeTabs`.
+**Where.** `Designer.MainFrames.MainMenu.Windows.Wardrobe`, mounted in the Menu layer's `Root.Holder`. Bound by `Interface/Canvases/MainFrames/MainMenu/Windows/WardrobePanel`; `Controllers/WardrobeController.luau` sends the change. The tabs come from `CosmeticsCatalog.WardrobeTabs`.
 
 **Layout.** The same shell as the shop: a standalone `Panel` at 1.35:1 (2:1 on touch), never larger than 980 x 740, header row (title, X) at 0.07, the tab bar at 0.135 (four `Pill` tabs, `Primary` while open), and `Page` from 0.225. On the page the card grid (`Grid`, four cards a row) takes the left 0.56; `DetailCard`, a `Card`, the right 0.4, holding the pedestal and preview, name, rarity and kind, state, and a `Pill` `EquipButton` (`Primary` for EQUIP and SHOP, plain for UNEQUIP).
 

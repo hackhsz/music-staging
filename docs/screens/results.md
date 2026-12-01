@@ -2,7 +2,7 @@
 
 **What it is.** The end-of-run screen: a banner (STAGE CLEAR, FULL GROOVE or STAGE FAILED), the score counting up, the rank, grade counts, max combo, accuracy, XP and level, and buttons for the next song, retry and the way back. Failed runs use the same screen.
 
-**Where.** `StarterGui.Derail.Result` (place file). Bound by `UI/Screens/ResultsScreen.luau`. Every piece is found by name and a missing one is skipped.
+**Where.** `Designer.GameInteractions.Results.Result`, in the Derail layer. Bound by `Interface/Canvases/GameInteractions/Results/ResultsScreen`. Every piece is found by name and a missing one is skipped.
 
 **Names the code needs** (under `Result`).
 

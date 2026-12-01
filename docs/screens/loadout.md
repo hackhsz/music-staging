@@ -2,7 +2,7 @@
 
 **What it is.** The window where the player picks the abilities for a run: choose a slot along the top, then an ability from the grid. Tabs filter the grid by group; the right side describes the ability under the pointer.
 
-**Where.** `StarterGui.Menu.Root.Holder.Loadout`. Bound by `UI/Screens/AbilityPicker.luau`; `Controllers/AbilityController.luau` sends the choice.
+**Where.** `Designer.MainFrames.MainMenu.Windows.Loadout`, mounted in the Menu layer's `Root.Holder`. Bound by `Interface/Canvases/MainFrames/MainMenu/Windows/AbilityPicker`; `Controllers/AbilityController.luau` sends the choice.
 
 **Layout.** The same shell as the shop and wardrobe: a standalone `Panel` at 1.35:1 (2:1 on touch), never larger than 980 x 740. Header row at 0.07: `TitleTag` (LOADOUT), the `Header.HeaderSub` line beside it, `CloseButton`. Under it the `Equipped` strip, a `Card` (0.025, 0.135, 0.95 x 0.22): EQUIPPED and the count on the left, the four `Slots` in the middle, a `Pill` RESET on the right. Below, `Grid` takes the left 0.56 (the group `Tabs` as `Pill`s, `Primary` while open, then four ability cards a row), and a `DetailCard` the right 0.365 with the group, icon, name, blurb, cost and a `Pill Primary` READY.
 

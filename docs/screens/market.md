@@ -2,7 +2,7 @@
 
 **What it is.** The creator market on the sky islands. Each of the six stalls is either free (CLAIM STALL) or held by a player in the server, who lists up to 8 Roblox avatar items they made. Visitors buy through Roblox's own prompt; the creator gets paid and the game earns its in-experience commission. A sign over each stall shows who holds it and what it sells.
 
-**Where.** `StarterGui.Menu.Root.Holder.Market`. Bound by `UI/Screens/MarketPanel.luau`; `Controllers/MarketController.luau` sends claims, listings and purchases; `World/StallBoards.luau` draws the island signs. Server: `Services/StallService.luau`.
+**Where.** `Designer.MainFrames.MainMenu.Windows.Market`, mounted in the Menu layer's `Root.Holder`. Bound by `Interface/Canvases/MainFrames/MainMenu/Windows/MarketPanel`; `Controllers/MarketController.luau` sends claims, listings and purchases; `World/StallBoards.luau` draws the island signs. Server: `Services/StallService.luau`.
 
 **Names the code needs** (under `Market`).
 

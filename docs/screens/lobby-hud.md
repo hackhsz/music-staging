@@ -2,7 +2,7 @@
 
 **What it is.** The HUD between runs: an icon rail on the left, the player card (avatar, rank, name, coins) and the rank strip (next rank, XP bar, what it opens) with Travel, Rewards, Group and Settings buttons, the daily challenges, and the play-mode button with match status. Clicking the card swaps the challenges for the player's stats. It slides off while a run plays.
 
-**Where.** `StarterGui.Lobby` (place file). Bound by `UI/Screens/SideMenu.luau` (rail, card, daily, stats) and `UI/Screens/MultiplayerPanel.luau` (mode button, status). The hint bars in it are bound by `HintBar` (see `hints.md`).
+**Where.** The Lobby layer's templates under `Designer.HUD.Lobby`. `Rail`, `RightColumn` and `Side` are bound by `Interface/Canvases/HUD/Lobby/SideMenu` (rail, card, daily, stats), and `Status` and `Actions` by `Interface/Canvases/HUD/Lobby/MultiplayerPanel` (mode button, status). The hint bars, `Hint` and `Onboarding`, are bound by `HintBar` (see `hints.md`).
 
 **Names the code needs.**
 

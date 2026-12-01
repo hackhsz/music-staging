@@ -2,7 +2,7 @@
 
 **What it is.** Play-time gifts: eight gifts that unlock after 5, 10, 15, 20, 30, 45, 60 and 90 minutes in one visit, each claimed once per visit. Coins at 5, 10, 20 and 45 minutes (25 to 150); shop items at 15 (Mint Bubble Wand), 30 (Equalizer Trail), 60 (Sunset Star Wand) and 90 (Midnight Moon Wand), each paying coins instead to a player who owns it. Leaving starts them over. A code box sits along the bottom. The red dot on the lobby's Rewards button shows while a gift is ready.
 
-**Where.** `StarterGui.Menu.Root.Holder.Rewards`. Bound by `UI/Screens/RewardsPanel.luau`; `RewardsController` draws the countdowns and asks for each claim. The tiers are `Shared/Catalogs/TimeRewards.luau`. The server (`RewardService`) times the visit from the join and pays through `ClaimReward` with `time:<tier id>`; nothing about the visit is saved.
+**Where.** `Designer.MainFrames.MainMenu.Windows.Rewards`, mounted in the Menu layer's `Root.Holder`. Bound by `Interface/Canvases/MainFrames/MainMenu/Windows/RewardsPanel`; `RewardsController` draws the countdowns and asks for each claim. The tiers are `Shared/Catalogs/TimeRewards.luau`. The server (`RewardService`) times the visit from the join and pays through `ClaimReward` with `time:<tier id>`; nothing about the visit is saved.
 
 **Layout.** On the Settings grid: a standalone `Panel` at 1.9:1 (2.4:1 on touch), never larger than 900 x 474.
 
@@ -41,7 +41,7 @@ A gift tile (`Templates.GiftTile`, a `Card`): `IconTile` with the gift `Glyph` o
 
 **What it is.** The Group Rewards window (titled GROUP REWARDS): the thank-you coins (Like +50, Favorite +50, Join the group +150 and the Group Star Aura, with the group perks under them) and the daily gift (+50 a day, 2x in the group). Opened by the lobby's Group button (`Lobby.RightColumn.Card.TopButtons.CommunityButton`), whose `Dot` shows while the daily gift is ready.
 
-**Where.** `StarterGui.Menu.Root.Holder.Community`, bound by `UI/Screens/CommunityPanel.luau`; `CommunityController` sends the claims (`social:<id>` and the `daily-lightstick-glow` item through `ClaimReward`) and opens Roblox's join prompt when the group check fails. The rewards are `Shared/Catalogs/SocialRewards.luau`.
+**Where.** `Designer.MainFrames.MainMenu.Windows.Community`, mounted in the Menu layer's `Root.Holder` and bound by `Interface/Canvases/MainFrames/MainMenu/Windows/CommunityPanel`; `CommunityController` sends the claims (`social:<id>` and the `daily-lightstick-glow` item through `ClaimReward`) and opens Roblox's join prompt when the group check fails. The rewards are `Shared/Catalogs/SocialRewards.luau`.
 
 **Layout.** The same shell as Rewards: heading THANK-YOU COINS at 0.025, 0.2; `Socials` (0.025, 0.29, 0.55 x 0.52) with three `Card` rows; `GroupPerks` as a `Pill` line at the bottom left; `GiftCard`, a `Card` at 0.6, 0.2 (0.375 x 0.755), on the right.
 

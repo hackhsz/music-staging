@@ -2,7 +2,7 @@
 
 **What it is.** A full-screen cover with a caption ("TO THE STAGE", "BACK TO THE ISLAND") that hides the world swap between the island and the stage.
 
-**Where.** `StarterGui.Transition` (place file). Bound by `src/StarterPlayerScripts/Client/UI/Screens/TransitionScreen.luau`, built in `HUDController`. Called by `Controllers/HubController.luau` (`cover` then `reveal`; the caption strings are `TO_STAGE_TEXT` and `TO_ISLAND_TEXT` there).
+**Where.** `Designer.GameInteractions.Transition.Cover`, in the Transition layer. Bound by `Interface/Canvases/GameInteractions/Transition/TransitionScreen`, built with the GameInteractions canvas. Called by `Controllers/HubController.luau` (`cover` then `reveal`; the caption strings are `TO_STAGE_TEXT` and `TO_ISLAND_TEXT` there).
 
 **Names the code needs.**
 

@@ -2,7 +2,7 @@
 
 **What it is.** The settings window (audio, graphics, controls, gameplay) with the timing offset on the gameplay page. During a run the pause screen opens a small offset-only panel instead.
 
-**Where.** Two pieces. The window is `StarterGui.Menu.Root.Holder.Settings`; the pause panel is `StarterGui.GameHud.Settings`. Both bound by `UI/Screens/SettingsPanel.luau`. `SettingsController` applies and saves, `CalibrationController` owns the offset. The options and defaults live in `src/ReplicatedStorage/Shared/Configurations/PlayerSettings.luau`.
+**Where.** Two pieces. The window is `Designer.MainFrames.MainMenu.Windows.Settings`, mounted in the Menu layer's `Root.Holder`; the pause panel is `Designer.MainFrames.Pause.Settings`, in the GameHud layer. Both bound by `Interface/Canvases/MainFrames/Pause/SettingsPanel`. `SettingsController` applies and saves, `CalibrationController` owns the offset. The options and defaults live in `src/ReplicatedStorage/Shared/Configurations/PlayerSettings.luau`.
 
 **Layout.** One layout on every device: desktop, phone and tablet. It is a standalone window (the rail hides while it is open), a `Panel` at 1.9:1 (2.3:1 on touch through `PhoneAspect`), never larger than 900 x 474, with tabs down the left and nothing that needs hover.
 

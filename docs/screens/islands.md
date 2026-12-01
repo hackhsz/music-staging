@@ -2,7 +2,7 @@
 
 **What it is.** The Travel window: a tab per area (the main island's spots, the sky islands), the area's map with a numbered pin per place, the places as a numbered list (picture, name, short tag), and the picked place in a detail panel with what is there and a TRAVEL button. An area whose places have no pins (the sky islands) hides the map and the list takes its room.
 
-**Where.** `StarterGui.Menu.Root.Holder.Islands`. Bound by `UI/Screens/IslandsPanel.luau` (up to 2 tabs); `IslandController` sends the trip.
+**Where.** `Designer.MainFrames.MainMenu.Windows.Islands`, mounted in the Menu layer's `Root.Holder`. Bound by `Interface/Canvases/MainFrames/MainMenu/Windows/IslandsPanel` (up to 2 tabs); `IslandController` sends the trip.
 
 **Names the code needs** (under `Islands`).
 

@@ -2,7 +2,7 @@
 
 **What it is.** The shell for the lobby's windows. One window is open at a time beside a rail, over a dimmed backdrop. It only opens, switches and closes; each window's own screen fills it in.
 
-**Where.** `StarterGui.Menu` (place file). Bound by `UI/Screens/MenuScreen.luau`.
+**Where.** `Designer.MainFrames.MainMenu.Root`, in the Menu layer; the windows under `MainMenu.Windows`, the icon rail `Rail` and the group tabs `GroupTabs` are mounted into its `Root.Holder`. Bound by `Interface/Canvases/MainFrames/MainMenu/MenuScreen`.
 
 **Names the code needs.**
 

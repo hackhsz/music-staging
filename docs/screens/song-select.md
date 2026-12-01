@@ -2,7 +2,7 @@
 
 **What it is.** The song picker: one row per song, a tab per pack, difficulty badges for the picked song, the player's best on it, an audio preview with a visualizer, and a Continue button.
 
-**Where.** `StarterGui.Songs` (place file). Bound by `UI/Screens/SongSelectScreen.luau`; `LobbyController` shows it and handles the pick.
+**Where.** `Designer.MainFrames.SongSelect.Songs`, in the Songs layer. Bound by `Interface/Canvases/MainFrames/SongSelect/SongSelectScreen`: its `FusionTemplate` binds the names below, `Title` spells the song in tiles and `BeatLoop` moves the screen to the song's beat. `LobbyController` shows it and handles the pick.
 
 **Names the code needs** (under `Songs`).
 

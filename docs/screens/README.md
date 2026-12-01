@@ -1,42 +1,44 @@
 # Screens
 
-A TLDR per screen: what it is, where it is authored, the names the code needs, its states, and what is missing. Authored means a ScreenGui in the place file that a module binds by name (restyle it in Studio, keep the names). Built means the module creates it in code.
+A TLDR per screen: what it is, where it is authored, the names the code needs, its states, and what is missing. Authored means a template the place file keeps under `ReplicatedStorage.Assets.UI.Designer` (written `Designer.` below), which `Interface/UILoader` mounts into the layer named in brackets and a module binds by name. Restyle it in Studio (`docs/UI_STYLE.md` says how to bring a template out to edit) and keep the names. A `Windows.` template is `Designer.MainFrames.MainMenu.Windows`, mounted in the Menu layer's `Root.Holder`. Built means the module creates it in code.
 
 | Screen | File | Authored | Status |
 | --- | --- | --- | --- |
-| Loading | [loading.md](loading.md) | `StarterGui.Loading` | done |
-| Transition | [transition.md](transition.md) | `StarterGui.Transition` | partial (island-stage fade only; no menu wipes) |
-| Lobby HUD | [lobby-hud.md](lobby-hud.md) | `StarterGui.Lobby` | partial |
-| Hints | [hints.md](hints.md) | `StarterGui.Lobby`, `GameHud.RunHint` | done |
-| Menu (window host) | [menu.md](menu.md) | `StarterGui.Menu` | done |
-| Loadout | [loadout.md](loadout.md) | `Menu.Loadout` | partial |
-| Shop | [shop.md](shop.md) | `Menu.Shop` | done |
-| Wardrobe | [wardrobe.md](wardrobe.md) | `Menu.Wardrobe` | done |
-| Quests | [quests.md](quests.md) | `Menu.Quests` | partial |
-| Islands (Travel) | [islands.md](islands.md) | `Menu.Islands` | done |
-| Market (UGC) | [market.md](market.md) | `Menu.Market` | partial (market closed) |
-| Rewards | [rewards.md](rewards.md) | `Menu.Rewards` | done |
-| Community | [rewards.md](rewards.md) | `Menu.Community` | done |
-| Settings | [settings.md](settings.md) | `Menu.Settings`, `GameHud.Settings` | partial |
-| Song select | [song-select.md](song-select.md) | `StarterGui.Songs` | partial |
-| Run HUD (pad) | [run-hud.md](run-hud.md) | `StarterGui.PadHud`, `Derail.HUD`; SongBar built | partial |
+| Loading | [loading.md](loading.md) | `ReplicatedFirst.Loading` | done |
+| Transition | [transition.md](transition.md) | `Designer.GameInteractions.Transition.Cover` (Transition) | partial (island-stage fade only; no menu wipes) |
+| Lobby HUD | [lobby-hud.md](lobby-hud.md) | `Designer.HUD.Lobby`: `Rail`, `RightColumn`, `Side`, `Status`, `Actions` (Lobby) | partial |
+| Hints | [hints.md](hints.md) | `Designer.HUD.Lobby.Hint`, `Onboarding` (Lobby); `Designer.HUD.Run.Overlay.RunHint` (GameHud) | done |
+| Menu (window host) | [menu.md](menu.md) | `Designer.MainFrames.MainMenu.Root` (Menu), with `Windows.Rail` and `Windows.GroupTabs` | done |
+| Loadout | [loadout.md](loadout.md) | `Windows.Loadout` | partial |
+| Shop | [shop.md](shop.md) | `Windows.Shop` | done |
+| Wardrobe | [wardrobe.md](wardrobe.md) | `Windows.Wardrobe` | done |
+| Quests | [quests.md](quests.md) | `Windows.Quests` | partial |
+| Islands (Travel) | [islands.md](islands.md) | `Windows.Islands` | done |
+| Market (UGC) | [market.md](market.md) | `Windows.Market` | partial (market closed) |
+| Rewards | [rewards.md](rewards.md) | `Windows.Rewards` | done |
+| Community | [rewards.md](rewards.md) | `Windows.Community` | done |
+| Settings | [settings.md](settings.md) | `Windows.Settings`; `Designer.MainFrames.Pause.Settings` (GameHud) | partial |
+| Song select | [song-select.md](song-select.md) | `Designer.MainFrames.SongSelect.Songs` (Songs) | partial |
+| Run HUD (pad) | [run-hud.md](run-hud.md) | `Designer.HUD.Run.Pad.Desktop`, `PhoneLandscape` (PadHud); `Designer.HUD.Run.Classic.HUD` (Derail); SongBar built | partial |
 | Note highway | [note-highway.md](note-highway.md) | built | done |
-| Event banner | [event-banner.md](event-banner.md) | `GameHud.EventBanner` | done |
-| Pause | [pause.md](pause.md) | `GameHud.Pause` | partial |
-| Results | [results.md](results.md) | `StarterGui.Derail.Result` | partial |
-| Tutorial overlay | [tutorial.md](tutorial.md) | `StarterGui.Lesson` | done |
-| Progress pop-ups | built on `ProgressPopups` | `StarterGui.Progress` (`Dim`, `RankUp`, `Toast`) | done |
+| Event banner | [event-banner.md](event-banner.md) | `Designer.HUD.Run.Overlay.EventBanner` (GameHud) | done |
+| Pause | [pause.md](pause.md) | `Designer.MainFrames.Pause.Pause`, `Designer.HUD.Run.Overlay.PauseButton` (GameHud) | partial |
+| Results | [results.md](results.md) | `Designer.GameInteractions.Results.Result` (Derail) | partial |
+| Tutorial overlay | [tutorial.md](tutorial.md) | `Designer.GameInteractions.Lesson.Card`, `TapPad` (Lesson) | done |
+| Progress pop-ups | built on `ProgressPopups` | `Designer.GameInteractions.Progress.Toast` (Progress) | done |
 
-| Stages (lobby pieces, mode list, setlist, song browser, roadmap, prompt, results XP, stage-up) | below | `StarterGui.Stages` | partial (zone gate and in-world card not bound) |
+| Stages (lobby pieces, mode list, setlist, song browser, roadmap, prompt, results XP, stage-up) | below | `Designer.MainFrames.Stages`, and `Designer.GameInteractions.Results.Results` and `StageUp` (Stages) | partial (zone gate and in-world card not bound) |
 
 Statuses are against `docs/UI_REQUIREMENTS_CORE_LOOP.md` and the code as read; done means nothing known is missing.
 
 ## Stages
 
-`StarterGui.Stages` holds the 6 Nov Stages handoff, one hidden 16:9 frame per wireframe. `UI/Screens/StagesScreen`
-binds `Lobby`, `ModeList`, `Setlist` and `StageUp` and fills them from the server's stages snapshot
-(`RankCatalog.stages`, sent in `ProfileSync` and in a run's summary); `UI/Screens/StagePanels` binds `SongSelect`,
-`Roadmap`, `ChallengePrompt` and `Results`; `StagesController` wires the buttons. `ZoneGate` and `WorldChallenger`
+The Stages layer holds the 6 Nov Stages handoff, one hidden 16:9 template per wireframe: `Designer.MainFrames.Stages`,
+with the results' `Results` and `StageUp` under `Designer.GameInteractions.Results`.
+`Interface/Canvases/MainFrames/Stages/StagesScreen` binds `Lobby`, `ModeList`, `Setlist` and `StageUp` and fills them
+from the server's stages snapshot (`RankCatalog.stages`, sent in `ProfileSync` and in a run's summary);
+`Interface/Canvases/MainFrames/Stages/StagePanels` binds `SongSelect`, `Roadmap`, `ChallengePrompt` and `Results`;
+`StagesController` wires the buttons. `ZoneGate` and `WorldChallenger`
 are layout only. Every element the handoff numbers carries
 its id in a `SpecId` attribute (`S2-03`, `R-08`...); keep the names when restyling.
 
@@ -71,7 +73,7 @@ The art is the `Stage_` sprite set plus flat frames for the panels. Portraits ar
 
 ## Still needed
 
-Screens the requirements doc or Master Plan call for that no module under `UI/Screens/` implements:
+Screens the requirements doc or Master Plan call for that no module under `Client/Interface/Canvases/` implements:
 
 - Count-in and song-start title card (T7). Only a count-in text exists on the run HUD.
 - Fail card. A failed run shows STAGE FAILED on Results, with no separate Retry / Song select card or fail sequence.
