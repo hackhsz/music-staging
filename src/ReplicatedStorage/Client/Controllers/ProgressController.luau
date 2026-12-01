@@ -2,7 +2,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = ReplicatedStorage:WaitForChild("Client")
-local HUDController = require(Client.UI.HUDController)
+local Interface = require(Client.Interface)
 local NetworkController = require(Client.Network.NetworkController)
 
 local MAX_ACHIEVEMENT_TOASTS = 2
@@ -13,7 +13,7 @@ type Popup = (done: () -> ()) -> ()
 
 type Deps = {
 	network: NetworkController.Network,
-	hud: HUDController.HUDController,
+	hud: Interface.Interface,
 	sfx: any,
 }
 

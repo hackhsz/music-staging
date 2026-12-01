@@ -13,7 +13,7 @@ local ShopController = require(Client.Controllers.ShopController)
 local StagesController = require(Client.Controllers.StagesController)
 local NetworkController = require(Client.Network.NetworkController)
 local Telemetry = require(Client.Network.Telemetry)
-local HUDController = require(Client.UI.HUDController)
+local Interface = require(Client.Interface)
 local InputController = require(script.Parent.InputController)
 
 local STARTER_EMOTE_ID = "signature-step-001"
@@ -49,7 +49,7 @@ local CLOSE_KEYS: { [Enum.KeyCode]: boolean } = {
 
 type Deps = {
 	network: NetworkController.Network,
-	hud: HUDController.HUDController,
+	hud: Interface.Interface,
 	run: RunController.RunController,
 	lobby: LobbyController.LobbyController,
 	shop: ShopController.ShopController,

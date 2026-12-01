@@ -7,8 +7,8 @@ local Catalogs = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs
 local Client = ReplicatedStorage:WaitForChild("Client")
 local EasterEggs = require(Catalogs:WaitForChild("EasterEggs"))
 local SocialRewards = require(Catalogs:WaitForChild("SocialRewards"))
-local CommunityPanel = require(Client.UI.Screens.CommunityPanel)
-local HUDController = require(Client.UI.HUDController)
+local CommunityPanel = require(Client.Interface.Canvases.MainFrames.MainMenu.Windows.CommunityPanel)
+local Interface = require(Client.Interface)
 local NetworkController = require(Client.Network.NetworkController)
 local ClientProfile = require(Client.Core.ClientProfile)
 local TickClock = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utility"):WaitForChild("TickClock"))
@@ -19,7 +19,7 @@ local GIFT_REFRESH_SECONDS = 30
 
 type Deps = {
 	network: NetworkController.Network,
-	hud: HUDController.HUDController,
+	hud: Interface.Interface,
 	sfx: any,
 }
 

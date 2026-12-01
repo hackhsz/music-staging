@@ -7,7 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Client = ReplicatedStorage:WaitForChild("Client")
 local CosmeticsCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
 local ShopCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("ShopCatalog"))
-local HUDController = require(Client.UI.HUDController)
+local Interface = require(Client.Interface)
 local NetworkController = require(Client.Network.NetworkController)
 local ClientProfile = require(Client.Core.ClientProfile)
 local Telemetry = require(Client.Network.Telemetry)
@@ -35,7 +35,7 @@ local PURCHASE_HINTS = {
 
 type Deps = {
 	network: NetworkController.Network,
-	hud: HUDController.HUDController,
+	hud: Interface.Interface,
 	sfx: any,
 	openPass: () -> (),
 }

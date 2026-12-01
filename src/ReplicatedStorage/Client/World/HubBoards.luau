@@ -4,7 +4,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = ReplicatedStorage:WaitForChild("Client")
-local UiKit = require(Client.UI.UiKit)
+local UiKit = require(Client.Interface.Utils.UiKit)
+local Format = require(Client.Interface.Utils.Format)
 
 local BOARD_TAG = "LeaderboardBoard"
 local ROWS_SHOWN = 10
@@ -27,13 +28,6 @@ export type HubBoards = typeof(setmetatable({} :: Fields, HubBoards))
 
 local authoredColors: { [TextLabel]: Color3 } = setmetatable({}, { __mode = "k" }) :: any
 
-local function withCommas(value: number): string
-	local text = tostring(math.floor(value + 0.5))
-	local formatted = text:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-
-	return (formatted:gsub("^,", ""))
-end
-
 function HubBoards.formatValue(metric: string?, value: number?): string
 	local amount = tonumber(value) or 0
 
@@ -41,7 +35,7 @@ function HubBoards.formatValue(metric: string?, value: number?): string
 		return ("%d XP"):format(amount)
 	end
 
-	return withCommas(amount)
+	return Format.commas(amount)
 end
 
 local function setText(parent: Instance?, name: string, text: string)

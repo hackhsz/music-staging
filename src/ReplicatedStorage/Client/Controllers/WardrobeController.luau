@@ -4,15 +4,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = ReplicatedStorage:WaitForChild("Client")
 local CosmeticsCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
-local HUDController = require(Client.UI.HUDController)
-local WardrobePanel = require(Client.UI.Screens.WardrobePanel)
+local Interface = require(Client.Interface)
+local WardrobePanel = require(Client.Interface.Canvases.MainFrames.MainMenu.Windows.WardrobePanel)
 local NetworkController = require(Client.Network.NetworkController)
 local ClientProfile = require(Client.Core.ClientProfile)
 local Telemetry = require(Client.Network.Telemetry)
 
 type Deps = {
 	network: NetworkController.Network,
-	hud: HUDController.HUDController,
+	hud: Interface.Interface,
 	-- Opens the shop when the player has nothing to wear yet.
 	openShop: () -> (),
 }

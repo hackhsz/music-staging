@@ -4,17 +4,17 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = ReplicatedStorage:WaitForChild("Client")
 local UGCCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("UGCCatalog"))
-local HUDController = require(Client.UI.HUDController)
-local MarketPanel = require(Client.UI.Screens.MarketPanel)
+local Interface = require(Client.Interface)
+local MarketPanel = require(Client.Interface.Canvases.MainFrames.MainMenu.Windows.MarketPanel)
 local NetworkController = require(Client.Network.NetworkController)
 local Telemetry = require(Client.Network.Telemetry)
-local UiKit = require(Client.UI.UiKit)
+local UiSound = require(Client.Interface.Utils.UiSound)
 local StallBoards = require(Client.World.StallBoards)
 
 local THUMBNAIL = "rbxthumb://type=Asset&id=%d&w=150&h=150"
 
 type Deps = {
-	hud: HUDController.HUDController,
+	hud: Interface.Interface,
 	network: NetworkController.Network,
 	boards: StallBoards.StallBoards,
 }
@@ -55,7 +55,7 @@ function MarketController.start(self: MarketController)
 
 			if assetId == nil then
 				market:showNotice(UGCCatalog.reasonText("bad_asset_id"))
-				UiKit.playSound("uiDenied")
+				UiSound.play("uiDenied")
 				return
 			end
 
@@ -106,7 +106,7 @@ function MarketController.start(self: MarketController)
 		end
 
 		market:showNotice(UGCCatalog.reasonText(payload.reason))
-		UiKit.playSound(if payload.ok == true then "uiClick" else "uiDenied")
+		UiSound.play(if payload.ok == true then "uiClick" else "uiDenied")
 
 		if payload.ok == true and payload.reason == "listed" then
 			market:clearIdBox()

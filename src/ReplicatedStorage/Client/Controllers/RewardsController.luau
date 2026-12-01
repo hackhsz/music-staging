@@ -6,8 +6,8 @@ local Catalogs = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs
 local Client = ReplicatedStorage:WaitForChild("Client")
 local CosmeticsCatalog = require(Catalogs:WaitForChild("CosmeticsCatalog"))
 local TimeRewards = require(Catalogs:WaitForChild("TimeRewards"))
-local HUDController = require(Client.UI.HUDController)
-local RewardsPanel = require(Client.UI.Screens.RewardsPanel)
+local Interface = require(Client.Interface)
+local RewardsPanel = require(Client.Interface.Canvases.MainFrames.MainMenu.Windows.RewardsPanel)
 local NetworkController = require(Client.Network.NetworkController)
 local ClientProfile = require(Client.Core.ClientProfile)
 local TickClock = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utility"):WaitForChild("TickClock"))
@@ -27,7 +27,7 @@ local CODE_RESULTS = {
 
 type Deps = {
 	network: NetworkController.Network,
-	hud: HUDController.HUDController,
+	hud: Interface.Interface,
 	sfx: any,
 }
 

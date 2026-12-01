@@ -12,7 +12,7 @@ local DanceAnimator = require(Client.Dance.DanceAnimator)
 local InputController = require(Client.Input.InputController)
 local StepMover = require(Client.Input.StepMover)
 local NetworkController = require(Client.Network.NetworkController)
-local NoteHighway = require(Client.UI.Screens.NoteHighway)
+local NoteHighway = require(Client.Interface.Canvases.HUD.Run.Highway.NoteHighway)
 
 local FACE_AUDIENCE_DELAY_SECONDS = 0.2
 local BEATS_PER_BAR = 4

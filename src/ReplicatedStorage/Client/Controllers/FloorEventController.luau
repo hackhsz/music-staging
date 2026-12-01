@@ -5,7 +5,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Client = ReplicatedStorage:WaitForChild("Client")
 local SongSchema = require(Shared:WaitForChild("Music"):WaitForChild("SongSchema"))
 local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
-local UiKit = require(Client.UI.UiKit)
+local UiKit = require(Client.Interface.Utils.UiKit)
 
 local ANNOUNCE_BEATS = 4
 local COUNT_FROM = 3

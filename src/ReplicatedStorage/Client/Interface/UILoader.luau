@@ -91,7 +91,7 @@ local function adoptPreviews(playerGui: Instance)
 			continue
 		end
 
-		for _, panel in gui:GetChildren() do
+		for _, panel in gui:GetDescendants() do
 			local from = panel:GetAttribute(PREVIEW_FROM)
 
 			if panel:IsA("GuiObject") and type(from) == "string" then

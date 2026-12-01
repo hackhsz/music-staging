@@ -5,8 +5,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Client = ReplicatedStorage:WaitForChild("Client")
 local MultiplayerModes = require(Shared:WaitForChild("Gameplay"):WaitForChild("MultiplayerModes"))
 local SongMapCatalog = require(Shared:WaitForChild("Music"):WaitForChild("SongMapCatalog"))
-local HUDController = require(Client.UI.HUDController)
-local UiKit = require(Client.UI.UiKit)
+local Interface = require(Client.Interface)
+local UiKit = require(Client.Interface.Utils.UiKit)
 local NetworkController = require(Client.Network.NetworkController)
 local Telemetry = require(Client.Network.Telemetry)
 local HubController = require(script.Parent.HubController)
@@ -24,7 +24,7 @@ local PREVIEW_DELAY_SECONDS = 0.35
 
 type Deps = {
 	network: NetworkController.Network,
-	hud: HUDController.HUDController,
+	hud: Interface.Interface,
 	run: RunController.RunController,
 	shop: ShopController.ShopController,
 	audio: any,

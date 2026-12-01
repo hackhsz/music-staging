@@ -12,8 +12,8 @@ local AvatarReactionController = require(Client.Dance.AvatarReactionController)
 local DanceRig = require(Client.Dance.DanceRig)
 local PadDanceMoves = require(Client.Dance.PadDanceMoves)
 local RivalFloor = require(Client.Floor.RivalFloor)
-local RivalPortrait = require(Client.UI.Screens.RivalPortrait)
-local UiKit = require(Client.UI.UiKit)
+local RivalPortrait = require(Client.Interface.Canvases.HUD.Run.Pad.RivalPortrait)
+local Device = require(Client.Interface.Utils.Device)
 
 -- Far enough out to clear the stage deck around the player's floor, raised so the
 -- rival's podium reads as a stage of its own, and set back toward the stage so the
@@ -160,7 +160,7 @@ end
 local function roomBeside(): boolean
 	local camera = Workspace.CurrentCamera
 
-	return camera == nil or not UiKit.isPhoneViewport(camera.ViewportSize)
+	return camera == nil or not Device.isPhoneViewport(camera.ViewportSize)
 end
 
 local function hasCoord(step: any): boolean

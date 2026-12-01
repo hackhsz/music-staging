@@ -10,10 +10,10 @@ local CosmeticsCatalog = require(Catalogs:WaitForChild("CosmeticsCatalog"))
 local LeagueCatalog = require(Catalogs:WaitForChild("LeagueCatalog"))
 local ShopCatalog = require(Catalogs:WaitForChild("ShopCatalog"))
 local WeekCatalog = require(Catalogs:WaitForChild("WeekCatalog"))
-local HUDController = require(Client.UI.HUDController)
+local Interface = require(Client.Interface)
 local NetworkController = require(Client.Network.NetworkController)
 local ClientProfile = require(Client.Core.ClientProfile)
-local WeekPanel = require(Client.UI.Screens.WeekPanel)
+local WeekPanel = require(Client.Interface.Canvases.MainFrames.MainMenu.Windows.WeekPanel)
 
 local COIN_ICON = "rbxassetid://90381087302472"
 local DAY_SECONDS = 86400
@@ -31,7 +31,7 @@ local WEEKDAYS = { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" }
 
 type Deps = {
 	network: NetworkController.Network,
-	hud: HUDController.HUDController,
+	hud: Interface.Interface,
 	openShop: () -> (),
 	openPass: () -> (),
 	openQuests: () -> (),

@@ -6,7 +6,7 @@ local Board = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Flo
 local BoardView = require(Client.Floor.BoardView)
 local StepMover = require(Client.Input.StepMover)
 local NetworkController = require(Client.Network.NetworkController)
-local RivalPortrait = require(Client.UI.Screens.RivalPortrait)
+local RivalPortrait = require(Client.Interface.Canvases.HUD.Run.Pad.RivalPortrait)
 
 local RIVAL_FOLDER_NAME = "DanceDanceStepRivalBoard"
 

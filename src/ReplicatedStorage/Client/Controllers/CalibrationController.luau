@@ -5,13 +5,13 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Client = ReplicatedStorage:WaitForChild("Client")
 local InputStrategy = require(Shared:WaitForChild("Configurations"):WaitForChild("InputStrategy"))
 local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
-local HUDController = require(Client.UI.HUDController)
+local Interface = require(Client.Interface)
 local NetworkController = require(Client.Network.NetworkController)
 local Telemetry = require(Client.Network.Telemetry)
 
 type Deps = {
 	network: NetworkController.Network,
-	hud: HUDController.HUDController,
+	hud: Interface.Interface,
 	deviceMode: any,
 }
 

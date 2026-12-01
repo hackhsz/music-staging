@@ -14,7 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local LemonSignal = require(ReplicatedStorage.Shared.Packages.LemonSignal)
-local LazyCleanup = require(ReplicatedStorage.Client.UI.LazyCleanup)
+local LazyCleanup = require(ReplicatedStorage.Client.Interface.Utils.LazyCleanup)
 
 --  Seconds between linger checks while something lingers.
 local SWEEP = 0.25

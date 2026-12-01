@@ -2,7 +2,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = ReplicatedStorage:WaitForChild("Client")
-local HUDController = require(Client.UI.HUDController)
+local Interface = require(Client.Interface)
 local NetworkController = require(Client.Network.NetworkController)
 local ClientProfile = require(Client.Core.ClientProfile)
 
@@ -10,7 +10,7 @@ local STAGE_MODE = "StageChallenge"
 
 type Deps = {
 	network: NetworkController.Network,
-	hud: HUDController.HUDController,
+	hud: Interface.Interface,
 	requestChart: (chartId: string) -> (),
 	closePicker: () -> (),
 }

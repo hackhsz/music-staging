@@ -4,7 +4,7 @@ local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = ReplicatedStorage:WaitForChild("Client")
-local UiKit = require(Client.UI.UiKit)
+local UiKit = require(Client.Interface.Utils.UiKit)
 local Signals = require(Client.Network.Signals).Client
 
 local MARKER_LIFT = Vector3.new(0, 7, 0)

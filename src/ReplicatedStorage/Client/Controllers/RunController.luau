@@ -20,8 +20,8 @@ local Telemetry = require(Client.Network.Telemetry)
 local ClientRun = require(Client.Core.ClientRun)
 local Frame = require(Client.Core.Frame)
 local StageCue = require(Client.World.StageCue)
-local HUDController = require(Client.UI.HUDController)
-local UiKit = require(Client.UI.UiKit)
+local Interface = require(Client.Interface)
+local UiKit = require(Client.Interface.Utils.UiKit)
 local CalibrationController = require(script.Parent.CalibrationController)
 local FloorController = require(script.Parent.FloorController)
 local FloorEventController = require(script.Parent.FloorEventController)
@@ -113,7 +113,7 @@ local LAYOUT_HINTS: { [string]: { [string]: string } } = {
 
 type Deps = {
 	network: NetworkController.Network,
-	hud: HUDController.HUDController,
+	hud: Interface.Interface,
 	boardView: any,
 	stepMover: StepMover.StepMover,
 	audio: any,

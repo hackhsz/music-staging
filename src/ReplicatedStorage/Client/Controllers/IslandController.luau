@@ -6,8 +6,8 @@ local Workspace = game:GetService("Workspace")
 
 local Client = ReplicatedStorage:WaitForChild("Client")
 local IslandCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("IslandCatalog"))
-local HUDController = require(Client.UI.HUDController)
-local IslandsPanel = require(Client.UI.Screens.IslandsPanel)
+local Interface = require(Client.Interface)
+local IslandsPanel = require(Client.Interface.Canvases.MainFrames.MainMenu.Windows.IslandsPanel)
 local NetworkController = require(Client.Network.NetworkController)
 
 local STATIONS_FOLDER = "Stations"
@@ -20,7 +20,7 @@ local STAGE_HINT = "LEAVE THE STAGE FIRST"
 
 type Deps = {
 	network: NetworkController.Network,
-	hud: HUDController.HUDController,
+	hud: Interface.Interface,
 	hub: any,
 	-- Per window key, how to open it; each window's controller fills it first.
 	openers: { [string]: (prompt: ProximityPrompt) -> () },
@@ -51,7 +51,7 @@ function IslandController.start(self: IslandController)
 	deps.hud.islands:bindTravel(function(islandId: string)
 		self:_travel(islandId)
 	end)
-	-- Home closes the windows (HUDController) and walks the player back to spawn.
+	-- Home closes the windows (Interface) and walks the player back to spawn.
 	deps.hud.menu:bindHome(function()
 		self:_goHome()
 	end)

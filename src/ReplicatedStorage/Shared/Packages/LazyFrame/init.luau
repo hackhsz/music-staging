@@ -34,7 +34,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Fusion = require(ReplicatedStorage.Shared.Packages.Fusion)
-local VisibleCullState = require(ReplicatedStorage.Client.UI.VisibleCullState)
+local VisibleCullState = require(ReplicatedStorage.Client.Interface.Utils.VisibleCullState)
 
 local Types = require(script.Types)
 local GridView = require(script.GridView)

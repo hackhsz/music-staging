@@ -5,7 +5,7 @@ local Client = ReplicatedStorage:WaitForChild("Client")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AbilityCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("AbilityCatalog"))
 local Stepper = require(Shared.Utility.Stepper)
-local HUDController = require(Client.UI.HUDController)
+local Interface = require(Client.Interface)
 local NetworkController = require(Client.Network.NetworkController)
 local ClientProfile = require(Client.Core.ClientProfile)
 local Telemetry = require(Client.Network.Telemetry)
@@ -13,7 +13,7 @@ local RunController = require(script.Parent.RunController)
 
 type Deps = {
 	network: NetworkController.Network,
-	hud: HUDController.HUDController,
+	hud: Interface.Interface,
 	run: RunController.RunController,
 	sfx: any,
 	camera: any,

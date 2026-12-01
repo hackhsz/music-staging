@@ -6,8 +6,8 @@ local Catalogs = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs
 local Client = ReplicatedStorage:WaitForChild("Client")
 local AchievementCatalog = require(Catalogs:WaitForChild("AchievementCatalog"))
 local CosmeticsCatalog = require(Catalogs:WaitForChild("CosmeticsCatalog"))
-local HUDController = require(Client.UI.HUDController)
-local QuestsPanel = require(Client.UI.Screens.QuestsPanel)
+local Interface = require(Client.Interface)
+local QuestsPanel = require(Client.Interface.Canvases.MainFrames.MainMenu.Windows.QuestsPanel)
 local NetworkController = require(Client.Network.NetworkController)
 local ClientProfile = require(Client.Core.ClientProfile)
 local TickClock = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utility"):WaitForChild("TickClock"))
@@ -41,7 +41,7 @@ local STAT_PROGRESS: { [string]: (stats: any) -> number } = {
 
 type Deps = {
 	network: NetworkController.Network,
-	hud: HUDController.HUDController,
+	hud: Interface.Interface,
 }
 
 type Fields = {
