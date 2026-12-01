@@ -35,9 +35,6 @@ local FALLBACK_VIEWPORT = Vector2.new(1280, 720)
 local SMALL_VIEWPORT_WIDTH = 900
 local SMALL_VIEWPORT_HEIGHT = 600
 local PHONE_VIEWPORT_HEIGHT = 520
--- StarterGui only copies into PlayerGui once the character spawns, which in a
--- busy Studio session can take well past ten seconds.
-local AUTHORED_TIMEOUT = 60
 local BUTTON_HOVER_SCALE = 1.06
 local BUTTON_HOVER_TILT = 0
 local SQUARE_TOLERANCE_PIXELS = 4
@@ -480,18 +477,6 @@ function UiKit.bindHover(button: GuiButton, onHover: ((boolean) -> ())?): () -> 
 			setHovered(false)
 		end
 	end
-end
-
--- A ScreenGui authored in StarterGui, once it has reached the PlayerGui.
-function UiKit.authoredGui(playerGui: Instance, name: string): ScreenGui?
-	local gui = playerGui:WaitForChild(name, AUTHORED_TIMEOUT)
-
-	if gui == nil or not gui:IsA("ScreenGui") then
-		warn(("[DanceDanceStep] StarterGui.%s not found; its screens will not draw"):format(name))
-		return nil
-	end
-
-	return gui
 end
 
 -- A named descendant of the authored root, or nil with a warning naming what is

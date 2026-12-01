@@ -6,7 +6,6 @@ local Client = ReplicatedStorage:WaitForChild("Client")
 local UiKit = require(Client.UI.UiKit)
 
 local Colors = UiKit.Colors
-local GUI_NAME = "Lesson"
 -- Off a run the card sits up top, clear of the lobby's bottom hints.
 local CARD_TOP = 0.13
 local POP_SECONDS = 0.25
@@ -74,8 +73,8 @@ TutorialOverlay.__index = TutorialOverlay
 
 export type TutorialOverlay = typeof(setmetatable({} :: Fields, TutorialOverlay))
 
-function TutorialOverlay.new(playerGui: Instance): TutorialOverlay
-	local gui = UiKit.authoredGui(playerGui, GUI_NAME)
+-- gui is the Lesson layer, holding the authored Card and TapPad.
+function TutorialOverlay.new(gui: ScreenGui?): TutorialOverlay
 	local card = UiKit.authored(gui, "Card", "GuiObject")
 	local demo = UiKit.authored(card, "Demo", "GuiObject")
 	local tapPad = UiKit.authored(gui, "TapPad", "GuiObject")

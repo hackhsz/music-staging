@@ -21,14 +21,11 @@ local PadHud = require(script.Parent.Screens.PadHud)
 local TweenSlots = require(script.Parent.TweenSlots)
 local UiKit = require(script.Parent.UiKit)
 
-local SCREEN_NAME = "Derail"
 local RUN_FRAME = "HUD"
 -- The ability cards; AbilityBar shows and hides them, so the HUD's own
 -- show-everything and hide-on-pad passes leave them alone.
 local ABILITY_FRAME = "HudFrame"
 local GRADE_CLEAR_SECONDS = 0.5
--- Behind the code-built overlays (shop, settings, song select) so they still win.
-local DISPLAY_ORDER = -1
 
 local SCALE_NAME = "HudScale"
 local SLIDE_DISTANCE = 0.5
@@ -253,17 +250,12 @@ local function slideOffset(home: UDim2): UDim2
 	return UDim2.fromScale(SLIDE_DISTANCE, 0)
 end
 
--- padGui is the authored StarterGui.PadHud, which draws the run on the pad.
-function AuthoredRunHud.new(playerGui: Instance?, padGui: ScreenGui?): AuthoredRunHud
-	local root = playerGui or Players.LocalPlayer:WaitForChild("PlayerGui")
-	local screen = root:WaitForChild(SCREEN_NAME, 10)
+-- screen is the Derail layer (the run HUD off the pad, and the results); padGui is the
+-- PadHud layer, which draws the run on the pad.
+function AuthoredRunHud.new(screen: ScreenGui?, padGui: ScreenGui?): AuthoredRunHud
 	local runFrame = nil
 
-	if screen ~= nil and screen:IsA("ScreenGui") then
-		screen.Enabled = true
-		screen.DisplayOrder = DISPLAY_ORDER
-		screen.ResetOnSpawn = false
-
+	if screen ~= nil then
 		-- The authored screen ships with every frame hidden; the run HUD is the
 		-- only one this drives, so the others stay as the place left them.
 		local frame = screen:FindFirstChild(RUN_FRAME)
@@ -272,10 +264,10 @@ function AuthoredRunHud.new(playerGui: Instance?, padGui: ScreenGui?): AuthoredR
 			runFrame = frame
 		end
 	else
-		warn("[AuthoredRunHud] " .. SCREEN_NAME .. " ScreenGui not found; the run HUD will not draw")
+		warn("[AuthoredRunHud] no Derail layer; the run HUD will not draw")
 	end
 
-	local binder = HudBinder.new(if screen ~= nil then screen else root)
+	local binder = HudBinder.new(if screen ~= nil then screen else Players.LocalPlayer:WaitForChild("PlayerGui"))
 	binder:logReport()
 
 	local fields: Fields = {

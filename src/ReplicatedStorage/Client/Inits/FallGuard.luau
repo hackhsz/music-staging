@@ -10,22 +10,29 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Client = ReplicatedStorage:WaitForChild("Client")
 local Stepper = require(Shared.Utility.Stepper)
+local UILoader = require(Client.Interface.UILoader)
+
+local FALL_COVER = "GameInteractions/Transition/FallCover"
 
 local FallGuard = {}
 
 function FallGuard.Start()
-	local fadeTemplate = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("UI"):WaitForChild("FadeGui")
 	local spawnLocation = workspace:WaitForChild("SpawnLocation")
 	local player = Players.LocalPlayer
 	local fadeInfo = TweenInfo.new(FADE_SEC, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 	local function bounceBack(rootPart: BasePart)
-		local fade = fadeTemplate:Clone()
-		fade.Parent = player:WaitForChild("PlayerGui")
-		local cover = fade.Cover
-		TweenService:Create(cover, fadeInfo, { BackgroundTransparency = 0 }):Play()
-		task.wait(FADE_SEC)
+		UILoader.Load()
+
+		local cover = UILoader.Clone(FALL_COVER)
+
+		if cover ~= nil then
+			cover.Parent = UILoader.Layer("Fade")
+			TweenService:Create(cover, fadeInfo, { BackgroundTransparency = 0 }):Play()
+			task.wait(FADE_SEC)
+		end
 
 		local character = rootPart.Parent
 		if character and character.Parent then
@@ -34,10 +41,12 @@ function FallGuard.Start()
 			character:PivotTo(spawnLocation.CFrame + SPAWN_LIFT)
 		end
 
-		local reveal = TweenService:Create(cover, fadeInfo, { BackgroundTransparency = 1 })
-		reveal:Play()
-		reveal.Completed:Wait()
-		fade:Destroy()
+		if cover ~= nil then
+			local reveal = TweenService:Create(cover, fadeInfo, { BackgroundTransparency = 1 })
+			reveal:Play()
+			reveal.Completed:Wait()
+			cover:Destroy()
+		end
 	end
 
 	local function onStage(position: Vector3): boolean

@@ -50,7 +50,6 @@ export type Lines = {
 	rivalScale: UIScale,
 }
 
-local GUI_NAME = "PadHud"
 -- The block's music motion is drawn at 30 Hz: a bop read at frame rate costs twice the
 -- layout at 60 fps and eight times at 240, and nobody sees the difference.
 local GROOVE_INTERVAL = 1 / 30
@@ -257,10 +256,6 @@ export type PadHud = typeof(setmetatable({} :: Fields, PadHud))
 
 -- The top combo tier's rainbow, a slow colour cycle, steps at 30 Hz whatever the frame rate.
 local ambientClock = Stepper.new(30)
-
-function PadHud.findGui(playerGui: Instance): ScreenGui?
-	return UiKit.authoredGui(playerGui, GUI_NAME)
-end
 
 -- The game is landscape only. A phone is too short for a centre block above
 -- the pad, so its combo goes in the column under the score.

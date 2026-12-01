@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = ReplicatedStorage:WaitForChild("Client")
 local UiKit = require(Client.UI.UiKit)
+local UILoader = require(Client.Interface.UILoader)
 
 local DEFAULT_STATUS = "SOLO / WAITING FOR PLAYER 2"
 -- With the run HUD up, the free gap on the left between the combo burst and
@@ -31,8 +32,8 @@ export type MultiplayerPanel = typeof(setmetatable({} :: Fields, MultiplayerPane
 
 function MultiplayerPanel.new(gui: ScreenGui?): MultiplayerPanel
 	local statusLabel = UiKit.authored(gui, "Status", "TextLabel")
-	-- The solo/duo switch sits in the PLAY menu (StarterGui.Stages), or in the lobby's Actions.
-	local stages = if gui ~= nil and gui.Parent ~= nil then UiKit.authoredGui(gui.Parent, "Stages") else nil
+	-- The solo/duo switch sits in the PLAY menu (the Stages layer), or in the lobby's Actions.
+	local stages = UILoader.Layer("Stages")
 	local inMenu = if stages ~= nil then stages:FindFirstChild("ModeButton", true) else nil
 	local modeButton = if inMenu ~= nil and inMenu:IsA("GuiButton")
 		then inMenu

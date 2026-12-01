@@ -1,7 +1,11 @@
 --!strict
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local Workspace = game:GetService("Workspace")
+
+local Client = ReplicatedStorage:WaitForChild("Client")
+local UILoader = require(Client.Interface.UILoader)
 
 local HudLife = require(script.Parent.HudLife)
 local UiKit = require(script.Parent.UiKit)
@@ -44,6 +48,9 @@ local USE_AUTHORED_HUD = true
 -- The in-run screens a designer edits: pause, settings, the run's hints and
 -- the floor-event banner.
 local GAME_GUI_NAME = "GameHud"
+local BUILT_GUI_NAME = "Built"
+local PAD_GUI_NAME = "PadHud"
+local LESSON_GUI_NAME = "Lesson"
 local SONGS_GUI_NAME = "Songs"
 local RESULTS_GUI_NAME = "Derail"
 local LOBBY_GUI_NAME = "Lobby"
@@ -134,24 +141,26 @@ function HUDController.hideDefaultRobloxUi()
 end
 
 function HUDController.new(): HUDController
-	local gui = UiKit.create("ScreenGui", {
-		Name = "DanceDanceStepHUD",
-		ResetOnSpawn = false,
-		IgnoreGuiInset = false,
-	}, nil)
+	UILoader.Load()
 
-	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
-	local padGui = PadHud.findGui(playerGui)
-	local gameGui = UiKit.authoredGui(playerGui, GAME_GUI_NAME)
-	local songsGui = UiKit.authoredGui(playerGui, SONGS_GUI_NAME)
-	local resultsGui = UiKit.authoredGui(playerGui, RESULTS_GUI_NAME)
-	local lobbyGui = UiKit.authoredGui(playerGui, LOBBY_GUI_NAME)
-	local menuGui = UiKit.authoredGui(playerGui, MENU_GUI_NAME)
+	-- The code-built pieces need a screen even if the place lost the Built layer.
+	local gui = UILoader.Layer(BUILT_GUI_NAME)
+		or UiKit.create("ScreenGui", {
+			Name = BUILT_GUI_NAME,
+			ResetOnSpawn = false,
+			IgnoreGuiInset = false,
+		}, Players.LocalPlayer:WaitForChild("PlayerGui"))
+	local padGui = UILoader.Layer(PAD_GUI_NAME)
+	local gameGui = UILoader.Layer(GAME_GUI_NAME)
+	local songsGui = UILoader.Layer(SONGS_GUI_NAME)
+	local resultsGui = UILoader.Layer(RESULTS_GUI_NAME)
+	local lobbyGui = UILoader.Layer(LOBBY_GUI_NAME)
+	local menuGui = UILoader.Layer(MENU_GUI_NAME)
 	local windows = MenuScreen.new(menuGui)
-	local transitionGui = UiKit.authoredGui(playerGui, TRANSITION_GUI_NAME)
-	local progressGui = UiKit.authoredGui(playerGui, PROGRESS_GUI_NAME)
-	local stagesGui = UiKit.authoredGui(playerGui, STAGES_GUI_NAME)
-	local authored = if USE_AUTHORED_HUD then AuthoredRunHud.new(playerGui, padGui) else nil
+	local transitionGui = UILoader.Layer(TRANSITION_GUI_NAME)
+	local progressGui = UILoader.Layer(PROGRESS_GUI_NAME)
+	local stagesGui = UILoader.Layer(STAGES_GUI_NAME)
+	local authored = if USE_AUTHORED_HUD then AuthoredRunHud.new(resultsGui, padGui) else nil
 
 	-- Construction order is draw order for siblings at the same ZIndex.
 	local fields: Fields = {
@@ -184,7 +193,7 @@ function HUDController.new(): HUDController
 		wardrobe = WardrobePanel.new(windows),
 		windows = windows,
 		transition = TransitionScreen.new(transitionGui),
-		tutorial = TutorialOverlay.new(playerGui),
+		tutorial = TutorialOverlay.new(UILoader.Layer(LESSON_GUI_NAME)),
 		resultsShown = false,
 		runActive = false,
 		padLayout = false,
@@ -203,8 +212,6 @@ function HUDController.new(): HUDController
 		UiKit.authored(lobbyGui, "Rail.Buttons", "GuiObject"),
 		UiKit.authored(lobbyGui, "RightColumn.Card.TopButtons", "GuiObject"),
 	})
-
-	gui.Parent = playerGui
 
 	local function measureScreen()
 		self.screenOrigin = gui.AbsolutePosition
