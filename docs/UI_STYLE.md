@@ -6,28 +6,37 @@ reworked screen so the game reads as one thing. What each system does is in
 
 ## What is code and what is in the place
 
-The dance floor, the lighting and most of the HUD are built in code. Each module under `UI/Screens/` draws
-one part of the HUD, and `UI/HUDController` composes them. The pad run HUD and the on-screen keys are the
-exception: they are authored in `StarterGui.PadHud`, so they can be laid out and previewed in Studio, and
-`PadHud`, `StepPad` and `SongBar` only find them by name and drive them.
-`StageLighting` configures Lighting and the post-effects.
+The screens are the designers' art. Every panel is a template under `ReplicatedStorage.Assets.UI.Designer`,
+in folders that follow the code's canvases: `HUD` (the lobby and the run), `MainFrames` (the menu and its
+windows, the song picker, the stage screens, pause) and `GameInteractions` (results, toasts, the lesson, the
+transition cover). Pieces reused across screens (close buttons, headers, tabs, pills) have a copy in
+`Assets.UI.Shared` to start new screens from. Each ScreenGui is an empty layer under `Assets.UI.Layers`
+holding its DisplayOrder, insets and StyleLink; nothing is authored in StarterGui. The dance floor and the
+lighting are built in code; `StageLighting` configures Lighting and the post-effects.
+
+A template carries these attributes, which `Client/Interface/UILoader` reads at join:
+
+- `Layer`: the layer it is cloned into.
+- `LayerOrder`: its draw order among that layer's panels.
+- `Mount`: a path inside the layer to clone it into instead, for a panel hosted by another (the menu's
+  windows mount in `Root.Holder`).
+- `Lazy`: not mounted at join; a module clones it when it needs it.
+
+To see a template while editing, run from the command bar
+`require(game.ServerStorage.Tools.UIPreview).open("MainFrames/MainMenu/Windows/Shop")`: it moves the template
+into StarterGui inside a copy of its layer (and of the panel it mounts into), so it draws. `close()` moves
+everything back; `list()` gives every template's path. A playtest with a template still out shows the edit
+and warns. Rename an element only with its screen's `FusionTemplate` open, since the code finds nodes by name.
 
 The arena is the exception: it is ordinary parts in `Workspace.Arena`, in a folder per area, so it can
 be moved and recoloured by hand in Studio. The code only finds those parts by name and animates them
 (see "The stage" below). Edit it in Studio, not here, and save the place.
 
 The screens only draw. They never fire a remote or decide a rule; the controllers in `Controllers/`
-call them and bind their buttons.
-
-That means two things when you add a screen:
-
-- You write a module in `UI/Screens/`, build its widgets with `UiKit`, store them on its fields, and
-  add it to `HUDController.new()`. Its logic goes in a controller, not in the screen.
-- Authored screens (everything in `StarterGui`) live in the place file, so save the place after editing them.
-  Their look comes from the shared styles below.
+call them and bind their buttons. Templates live in the place file, so save the place after editing them.
 
 If an element needs to move or resize on a phone, it goes in the screen's `applyLayout`, which
-`HUDController.applyDeviceLayout` calls, not in the constructor.
+the `Interface` facade's `applyDeviceLayout` calls, not in the constructor.
 
 Anything a keyboard can do has a button as well. Key labels go through `UiKit.keyHint`, which is empty
 on a device without a keyboard, so a touch player never reads a letter they cannot press.
@@ -218,24 +227,24 @@ scaled with the height) that ends above the pad's far edge, about 0.26 of the sc
   grade line (grade plus early or late in ms) under that. Combo breaks, shield saves, milestones, the
   countdown and floor-event banners all show in this block. Nothing sits on the sides or over the pad.
 
-The pad block and the on-screen WASD and CLAP keys live in `StarterGui.PadHud`, one frame per layout: `Desktop`
+The pad block and the on-screen WASD and CLAP keys live in the `PadHud` layer, one frame per layout: `Desktop`
 (sized from the screen height) and `PhoneLandscape` (pixel offsets; the combo and grade line sit small at the top centre;
 a cross D-pad bottom left and a big CLAP bottom right). In both, CLAP sits outside `Keys` under the right thumb with
 the ability cards above it. Flip a frame's Visible to preview it; the code picks one from the
 viewport at runtime. Rename nothing inside them: the code binds by name. The game is landscape only
-(`StarterGui.ScreenOrientation` is LandscapeSensor). A backup sits in `ServerStorage.Archive.UIBackup_*`.
+(the `ScreenOrientation` layer is LandscapeSensor). A backup sits in `ServerStorage.Archive.UIBackup_*`.
 
 Each layout also carries the placeholders the music drives: `Combo.BeatRing`, `Combo.Sparkle`, a `Wave` of bars in
 the song card, score and life panels, and `EdgeGlow.Fever`, `.Danger` and `.Break`. The code fades and scales
 whatever art is inside them and sets each wave bar's height, so a designer replaces the art and keeps the names.
 
-The other in-run screens live in `StarterGui.GameHud`: `Pause` (its `Card` holds the resume, restart and settings
+The other in-run screens live in the `GameHud` layer: `Pause` (its `Card` holds the resume, restart and settings
 buttons), `Settings` (the timing offset), `RunHint` (the run's controls hint and onboarding tip), `EventBanner`
 (the game sets only its height, so it lands in the grade line's strip) and `PauseButton`, which shows only when
 the run HUD has no pause button. The code sets their text, colours and visibility and plays their pops and fades;
 everything else is the designer's.
 
-The song picker is `StarterGui.Songs`. `SongButton` is a row and `SongButton2` the selected row: the code clones one
+The song picker is the `Songs` layer. `SongButton` is a row and `SongButton2` the selected row: the code clones one
 of each per song and fills the number, `SongLabel`, the label with `Bpm` in its name, the star row and
 `APanel`. The title is spelled in copies of the `SongsFrame` tiles, `SongsFrame4` holds one badge per difficulty
 (the picked one grows and turns black), and `BestPanel` shows the chart's goal until per-song bests are saved.
@@ -245,13 +254,13 @@ high ones between, while its preview plays.
 Panels slide in from their nearest edge; on CONTINUE everything but the title clears, the title holds the middle
 until the run starts, then the cover sweeps off left.
 
-The lobby HUD is `StarterGui.Lobby`, made from the designer's art in `Derail.Holder`: the icon `Rail` on the left
+The lobby HUD is the `Lobby` layer, made from the designer's art in `Derail.Holder`: the icon `Rail` on the left
 (Home, Song, Loadout, Shop, Settings; a button glows with the image in its `HoverImage` attribute), and the
 `RightColumn` on the right with the player `Card` (avatar, level, name, coins and the + that opens the shop), the
 `Daily` challenge rows and the `Actions` row (daily gift and play mode). `Status` shows only in a real match, and
 `Hint` and `Onboarding` are the lobby's hint bars. The rail and column slide off while a run plays.
 
-The rail opens the windows in `StarterGui.Menu`, built from the designer's Loadout and Wardrobe art in `Derail`:
+The rail opens the windows in the `Menu` layer, built from the designer's Loadout and Wardrobe art in `Derail`:
 `Root.Holder` holds a copy of the rail and one window at a time, `Loadout` (four `Slots`, group `Tabs`, a card grid
 cloned from `Grid.List.RowTemplate`, the detail on the right; each slot has its `SlotNumber`, and cards, slots and group tabs take
 the ability's group colour through their gradient), `Shop` (pill tabs across the top over one scrolling `Page`, and
@@ -342,11 +351,13 @@ Beam instances precisely because they cost no parts.
 
 ## Working on a screen
 
-1. Read this file, then read the screen under `UI/Screens/` that owns the element you are changing.
-2. Build it in code with `UiKit`. Store it on `self`. Add its device adjustments to the screen's
-   `applyLayout`.
-3. Press Play and look at it at both desktop and phone proportions. There is no Edit-mode preview,
-   because nothing is authored.
+1. Read this file, then the screen's folder under `Client/Interface/Canvases/`, at the same path as its
+   template: `init` (the methods the controllers call), `Values` (its state) and `FusionTemplate` (which
+   nodes it binds).
+2. Change the art in the template (open it with `UIPreview`), and the words or data in `Values` and the
+   template's bindings. Buttons go through `Master/Button.hydrate`; a value left nil keeps what the designer
+   authored.
+3. Press Play and look at it at both desktop and phone proportions.
 4. Check the effect does not cover the next target at the fastest chart you have, which is Neon Idol
    Rush on hard.
-5. Run `scripts/check-clean.sh` before you finish.
+5. Close every preview with `UIPreview.close()`, save the place, and run `scripts/check-clean.sh`.

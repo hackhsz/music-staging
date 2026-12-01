@@ -180,19 +180,19 @@ src/
       StepMover                    moves the local character tile to tile; buffers presses
       HotkeyController             keyboard shortcuts that forward to the controllers
       DeviceMode                   touch, keyboard or gamepad
-    UI/                            drawing only: no remotes, no game rules
-      HUDController                composes the screens; owns run mode and photo mode
-      UiKit                        colours, label and button builders, key hints, viewport helpers
-      TweenSlots  TextStyles       one tween per key; combo tiers, the rainbow and the grade palette
-      HudFx  HudWave  GradeLine    the pad HUD's parts: fades and sprite effects, the music-driven equalizer
-                                   bars, and the chrome grade call-out; NeonPanel animates the outlined panels
-      AvatarPuppet                 a copy of an avatar in a ViewportFrame that mirrors the live dancer
-      VisibleCullState             a GuiObject's visibility and screen rect, kept from property events (ported from
-                                   AB Testing Place); read GetRect() instead of AbsolutePosition in a frame loop
-      Screens/                     RunHud, HintBar, SideMenu, MultiplayerPanel, SongSelectScreen,
-                                   ResultsScreen, PauseOverlay, ShopPanel, SettingsPanel, StepPad, NoteHighway, SongBar, PadHud,
-                                   RivalPortrait, AbilityBar, AbilityPicker, MenuScreen, ProgressPopups, StagesScreen, StagePanels
-                                   (MenuScreen also runs the Menu's FeaturedStage card, MenuOpenFx burst and MenuDrift layers)
+    Interface/                     the UI: drawing only, no remotes and no game rules
+      init                         the facade the controllers hold as `hud`: builds the three canvases and owns
+                                   what spans them (run mode, photo mode, which screen covers which)
+      UILoader                     makes the layer ScreenGuis and mounts the Designer templates (see Client, below)
+      Canvases/                    HUD (Lobby; Run: Pad, Classic, Highway, Overlay), MainFrames (MainMenu and its
+                                   Windows, SongSelect, Stages, Pause), GameInteractions (Results, Progress, Lesson,
+                                   Transition): each screen sits at the same path as the template it binds
+      Master/                      shared components: Button (hover, press, and lit or enabled looks from state),
+                                   CardGrid, TryOnPreview, AvatarPuppet
+      Utils/                       UiKit (builders, authored lookups, images), Bind (hydrating a designer's node),
+                                   Device, UiSound, Format, TweenSlots, TextStyles, PanelMotion, MenuLife,
+                                   MenuAmbience, HudLife, LazyCleanup, VisibleCullState (a GuiObject's rect from
+                                   property events; read GetRect() instead of AbsolutePosition in a frame loop)
     Network/                       NetworkController (every remote goes through it), Telemetry, Signals (the
                                    client's signal registry)
     Floor/                         BoardView (the dance floor: tile states, telegraph, timing ring, hit
@@ -397,12 +397,12 @@ under `src/`.
 Controllers display and predict; they never decide. The client is layered, and a layer only reaches
 down:
 
-- `UI/` draws state and reports taps. A screen never requires a controller, a remote or a game rule.
+- `Interface/` draws state and reports taps. A screen never requires a controller, a remote or a game rule.
 - `Input/` turns devices into intents (a step, a tapped tile). It does not know what a step means.
 - `Controllers/` hold the logic and are the only place a remote is fired or listened to, through
   `deps.network`; a controller never looks one up itself.
 - The `Main` init builds everything and passes each controller what it needs. Add a controller by
-  writing the module and wiring it there. Don't grow `Main` or `HUDController` with logic.
+  writing the module and wiring it there. Don't grow `Main` or the `Interface` facade with logic.
 
 `RunController` holds a local `RhythmSession` purely to drive the telegraph and animation ahead of the
 server's verdict. When a `HitResult` arrives, the server's numbers win.
@@ -411,16 +411,18 @@ The client moves its own character: `StepMover` steps it tile to tile at the dif
 `Timing.getStepSeconds`, and Roblox's default WASD and thumbstick walking is disabled. The server still
 judges the replicated position, so nothing the client does can award a grade.
 
-The HUD is **built in code**, one module per screen under `UI/Screens/`, except the pad run HUD and
-its on-screen keys: those are authored in `StarterGui.PadHud` (in the place file, not under `src/`), and
-`PadHud`, `StepPad`, `SongBar`, `RivalPortrait` (the `RivalCard`) and `AbilityBar` (each layout's `Abilities`
-cards, and `Derail.HUD.HudFrame` off the pad) bind to them by name. The other in-run screens (pause, settings, the
-run's hints and the floor-event banner) are authored the same way in `StarterGui.GameHud`, bound by `PauseOverlay`,
-`SettingsPanel`, `HintBar` and `EventBanner`, and the song picker is `StarterGui.Songs`, bound by
-`SongSelectScreen`. The lesson card and timing-check tap pad are `StarterGui.Lesson`, bound by `TutorialOverlay`, and the rank-up card and toasts are `StarterGui.Progress`, bound by `ProgressPopups`. The stage screens (mode tile and PLAY, mode list, setlist board, stage-up reveal) are `StarterGui.Stages`, bound by `StagesScreen`, with its song browser, roadmap, challenge prompt and results XP panel bound by `StagePanels`. The lobby HUD (icon rail, player card, daily challenges, mode button, hint) is
-`StarterGui.Lobby`, bound by `SideMenu`, `MultiplayerPanel` and `HintBar`, and the windows its rail opens
-(Loadout, Shop, Settings) are `StarterGui.Menu`, bound by `MenuScreen`, `AbilityPicker`, `ShopPanel` and
-`SettingsPanel`. The arena is the other way round: it is parts in `Workspace.Arena`,
+The UI is the designers' art, cloned and hydrated; code never rebuilds it. Every panel is a template under
+`ReplicatedStorage.Assets.UI.Designer` (in the place file), grouped as the canvases are, and every ScreenGui
+is an empty layer under `Assets.UI.Layers` that holds its DisplayOrder, insets and StyleLink. At join,
+`Interface/UILoader` clones the layers into the PlayerGui and mounts each template that is not `Lazy` into
+its `Layer` (or the `Mount` path inside it) in `LayerOrder`; StarterGui holds no screens. A screen is a folder
+of three modules: `init` (the class the controllers call, whose methods set state), `Values` (the Fusion state,
+nil until data arrives so the designer's words show first) and `FusionTemplate` (finds the template's nodes
+by name and binds them to the Values, never knowing where the data comes from). Animations stay in `init` and
+are never bound, so no property has two writers; buttons go through `Master/Button.hydrate`. In Studio,
+`ServerStorage.Tools.UIPreview` puts a template in StarterGui to edit it in place (docs/UI_STYLE.md). The lobby's side menu and mode panel, the shop, the menu host, the song picker, the stage screens, the results and the run HUD still bind their templates the older way, holding nodes on fields and setting them directly; they move to this pattern one at a time.
+
+The arena is the other way round: it is parts in `Workspace.Arena`,
 authored once from `World/` and edited in Studio, and the `StageBlockoutRenderer` init only binds
 and animates them. If a place has no arena it is built at runtime from the same code. Where the stage sits is Workspace's `DanceFloorOrigin` attribute (default the world origin). A place
 with `DanceHub` set is a hub: the stage is visited from a station rather than being the whole world, and
