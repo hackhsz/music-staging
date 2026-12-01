@@ -418,9 +418,10 @@ is an empty layer under `Assets.UI.Layers` that holds its DisplayOrder, insets a
 its `Layer` (or the `Mount` path inside it) in `LayerOrder`; StarterGui holds no screens. A screen is a folder
 of three modules: `init` (the class the controllers call, whose methods set state), `Values` (the Fusion state,
 nil until data arrives so the designer's words show first) and `FusionTemplate` (finds the template's nodes
-by name and binds them to the Values, never knowing where the data comes from). Animations stay in `init` and
-are never bound, so no property has two writers; buttons go through `Master/Button.hydrate`. In Studio,
-`ServerStorage.Tools.UIPreview` puts a template in StarterGui to edit it in place (docs/UI_STYLE.md). The song picker and the run HUD still bind their templates the older way, holding nodes on fields and setting them directly; they move to this pattern one at a time.
+by name and binds them to the Values, never knowing where the data comes from). Animations stay in `init`, or
+in a helper beside it once they grow (the song picker's `BeatLoop` and `Title`), and are never bound, so no
+property has two writers; buttons go through `Master/Button.hydrate`. In Studio,
+`ServerStorage.Tools.UIPreview` puts a template in StarterGui to edit it in place (docs/UI_STYLE.md). Only the run HUD still binds its templates the older way, holding nodes on fields and setting them directly; it moves to this pattern last, piece by piece.
 
 The arena is the other way round: it is parts in `Workspace.Arena`,
 authored once from `World/` and edited in Studio, and the `StageBlockoutRenderer` init only binds
