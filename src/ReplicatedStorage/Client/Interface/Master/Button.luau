@@ -38,6 +38,8 @@ export type Props = {
 	Enabled: Fusion.UsedAs<boolean?>?,
 	-- false keeps the button still under the pointer; it still sounds.
 	Hover: boolean?,
+	-- Told when the pointer comes and goes, for a screen that also animates the Pop scale.
+	OnHover: ((hovered: boolean) -> ())?,
 }
 
 local lastHoverSound = 0
@@ -207,7 +209,7 @@ function Button.hydrate(scope: Fusion.Scope<any>, button: GuiButton?, props: Pro
 	if props.Hover == false then
 		Button.bindSounds(button)
 	else
-		release = Button.bindHover(button)
+		release = Button.bindHover(button, props.OnHover)
 	end
 
 	if props.OnActivated ~= nil then
