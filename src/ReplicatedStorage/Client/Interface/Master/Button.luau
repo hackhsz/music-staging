@@ -5,6 +5,8 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Client = ReplicatedStorage:WaitForChild("Client")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Fusion = require(Shared.Packages.Fusion)
 local UiKit = require(Client.Interface.Utils.UiKit)
 local UiSound = require(Client.Interface.Utils.UiSound)
 
@@ -25,6 +27,18 @@ local RESTING_STROKE = Color3.fromRGB(210, 160, 255)
 local HOVER_SOUND_GAP_SECONDS = 0.05
 
 local Button = {}
+
+export type Props = {
+	OnActivated: (() -> ())?,
+	-- Lit while true (setLit), resting while false; nil keeps the designer's look.
+	Lit: Fusion.UsedAs<boolean?>?,
+	-- An image button with art for each look swaps art instead of being lit.
+	Art: { lit: string?, resting: string? }?,
+	-- Greyed out while false (setEnabled); nil keeps the designer's look.
+	Enabled: Fusion.UsedAs<boolean?>?,
+	-- false keeps the button still under the pointer; it still sounds.
+	Hover: boolean?,
+}
 
 local lastHoverSound = 0
 
@@ -165,6 +179,62 @@ function Button.bindHover(button: GuiButton, onHover: ((boolean) -> ())?): () ->
 			setHovered(false)
 		end
 	end
+end
+
+-- Hydrates a designer's button: its feel under the pointer, its press, and its lit and enabled
+-- looks driven by state. Returns what lets go of the hover, for a screen that closes under a touch.
+function Button.hydrate(scope: Fusion.Scope<any>, button: GuiButton?, props: Props): (() -> ())?
+	if button == nil then
+		return nil
+	end
+
+	local release: (() -> ())? = nil
+
+	if props.Hover == false then
+		Button.bindSounds(button)
+	else
+		release = Button.bindHover(button)
+	end
+
+	if props.OnActivated ~= nil then
+		scope:Hydrate(button)({ [Fusion.OnEvent("Activated")] = props.OnActivated })
+	end
+
+	local function follow(value: Fusion.UsedAs<boolean?>?, apply: (boolean) -> ())
+		if value == nil then
+			return
+		end
+
+		local state = scope:Computed(function(use)
+			return use(value)
+		end)
+
+		scope:Observer(state):onBind(function()
+			local current = Fusion.peek(state)
+
+			if current ~= nil then
+				apply(current)
+			end
+		end)
+	end
+
+	follow(props.Lit, function(lit: boolean)
+		local art = props.Art
+		local image = if art == nil then nil elseif lit then art.lit else art.resting
+
+		if image ~= nil and button:IsA("ImageButton") then
+			UiKit.setImage(button, image)
+		else
+			Button.setLit(button, lit)
+		end
+	end)
+	follow(props.Enabled, function(enabled: boolean)
+		if button:IsA("ImageButton") then
+			Button.setEnabled(button, enabled)
+		end
+	end)
+
+	return release
 end
 
 return Button
