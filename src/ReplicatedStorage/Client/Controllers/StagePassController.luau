@@ -7,6 +7,7 @@ local Client = ReplicatedStorage:WaitForChild("Client")
 local ShopCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs"):WaitForChild("ShopCatalog"))
 local Interface = require(Client.Interface)
 local NetworkController = require(Client.Network.NetworkController)
+local Telemetry = require(Client.Network.Telemetry)
 local ClientProfile = require(Client.Core.ClientProfile)
 
 local PASS_OFFER_ID = "stage-pass"
@@ -80,6 +81,7 @@ end
 
 function StagePassController.open(self: StagePassController)
 	self.deps.hud.stagePass:setVisible(true)
+	Telemetry.step("StagePass", "opened")
 end
 
 return StagePassController

@@ -20,9 +20,7 @@ Economy.Rewards = {
 	RankUp = 100,
 	-- Paid once when the first-join lesson ends: enough for the cheapest wand.
 	LessonGift = 150,
-	PerfectStreak = 10,
 	EasterEggPickup = 5,
-	WeeklyChallenge = 100,
 }
 
 return Economy

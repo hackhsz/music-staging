@@ -5,7 +5,7 @@ local NetworkController = require(script.Parent.NetworkController)
 
 local Telemetry = {}
 
--- A Studio trace only; what is measured goes through step and FunnelCatalog.
+-- A Studio trace only; what is measured goes through step and Shared/Analytics/Funnels.
 function Telemetry.track(eventName: string, data: any?)
 	if not RunService:IsStudio() then
 		return
@@ -18,7 +18,7 @@ function Telemetry.track(eventName: string, data: any?)
 	end
 end
 
--- The server logs the step (FunnelCatalog).
+-- The server logs the step, if Shared/Analytics/Funnels marks it client.
 function Telemetry.step(funnel: string, step: string)
 	NetworkController.Send("ReportFunnelStep", { funnel = funnel, step = step })
 end

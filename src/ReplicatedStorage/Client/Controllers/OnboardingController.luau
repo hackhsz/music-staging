@@ -126,7 +126,7 @@ function OnboardingController.start(self: OnboardingController)
 			loadedConnection:Disconnect()
 		end
 
-		Telemetry.step("onboarding", "loaded")
+		Telemetry.step("Onboarding", "loaded")
 		self.phase = "idle"
 
 		-- A tick can wait on the lesson, so one never starts while another runs.

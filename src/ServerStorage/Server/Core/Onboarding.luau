@@ -7,13 +7,13 @@ local ServerStorage = game:GetService("ServerStorage")
 local Server = ServerStorage:WaitForChild("Server")
 local DataInit = require(Server.Inits.Priority.DataInit)
 local OnboardingService = require(Server.Services.OnboardingService)
-local Funnels = require(script.Parent.Funnels)
+local Analytics = require(script.Parent.Analytics)
 
 local JOIN_PUSH_SECONDS = 1
 
 local Onboarding = {}
 
-Onboarding.Service = OnboardingService.new(DataInit.Get(), Funnels.Service)
+Onboarding.Service = OnboardingService.new(DataInit.Get(), Analytics.Funnels)
 
 local started = false
 

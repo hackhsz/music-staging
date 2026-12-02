@@ -4,7 +4,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Server = ServerStorage:WaitForChild("Server")
 local NetworkController = require(Server.Network.NetworkController)
-local Funnels = require(Server.Core.Funnels)
+local Analytics = require(Server.Core.Analytics)
 local Onboarding = require(Server.Core.Onboarding)
 
 local OnboardingDoor = {}
@@ -15,7 +15,7 @@ function OnboardingDoor.Start()
 	end)
 
 	NetworkController.On("ReportFunnelStep", function(player: Player, payload: any)
-		Funnels.Service:report(player, payload.funnel, payload.step)
+		Analytics.Funnels:ClientStep(player, payload.funnel, payload.step)
 	end)
 end
 
