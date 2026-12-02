@@ -207,9 +207,9 @@ local function madeBy(player: Player, info: Info): boolean
 end
 
 function StallService._listings(self: StallService, player: Player): { number }?
-	local profile = self.playerDataService:get(player)
+	local profile = self.playerDataService:Get(player)
 
-	return if profile ~= nil then profile.ugcListings else nil
+	return if profile ~= nil then profile.Methods.Stall:Listings() else nil
 end
 
 function StallService.payload(self: StallService): any
@@ -366,7 +366,11 @@ function StallService.addListing(self: StallService, player: Player, assetId: nu
 	end
 
 	-- The lookups above yield; the stall may have been let go or filled meanwhile.
-	if self.stallOf[player] == nil then
+	local profile = self.playerDataService:Get(player)
+
+	listings = self:_listings(player)
+
+	if self.stallOf[player] == nil or profile == nil or listings == nil then
 		return false, "no_stall"
 	elseif table.find(listings, assetId) ~= nil then
 		return false, "already_listed"
@@ -375,23 +379,19 @@ function StallService.addListing(self: StallService, player: Player, assetId: nu
 	end
 
 	self.info[assetId] = info
-	table.insert(listings, assetId)
-	self.playerDataService:markDirty(player)
+	profile.Methods.Stall:AddListing(assetId)
 	self:broadcast()
 
 	return true, "listed"
 end
 
 function StallService.removeListing(self: StallService, player: Player, assetId: number): (boolean, string)
-	local listings = self:_listings(player)
-	local index = if listings ~= nil then table.find(listings, assetId) else nil
+	local profile = self.playerDataService:Get(player)
 
-	if listings == nil or index == nil then
+	if profile == nil or not profile.Methods.Stall:RemoveListing(assetId) then
 		return false, "not_listed"
 	end
 
-	table.remove(listings, index)
-	self.playerDataService:markDirty(player)
 	self:broadcast()
 
 	return true, "unlisted"
@@ -473,15 +473,14 @@ function StallService.onPurchaseFinished(self: StallService, buyer: Player, asse
 		return
 	end
 
-	local profile = self.playerDataService:get(owner)
+	local profile = self.playerDataService:Get(owner)
 
 	if profile == nil then
 		return
 	end
 
 	self.sales[pending.stallId] = (self.sales[pending.stallId] or 0) + 1
-	profile.ugcSales = (profile.ugcSales or 0) + 1
-	self.playerDataService:markDirty(owner)
+	profile.Methods.Stall:AddSale()
 	self:reply(owner, true, "sold", assetId)
 	self:broadcast()
 end

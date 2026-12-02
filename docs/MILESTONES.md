@@ -21,7 +21,7 @@ A working map from deliverable to the code and docs that cover it. It is a propo
 | --- | --- | --- |
 | 1a. Music and gameplay framework | `Shared/` (`Board`, `Timing`, `RhythmSession`, `SongSchema`, `SongMapCatalog`), `RemoteContract`, `NetworkController`, `DataInit` and the Cores | Master Plan, `CLAUDE.md` |
 | 1b. Input sync and rhythm mechanic | `RunController` (the judge), `HitValidator`, `Timing` (stand-and-wait judging, four difficulties), `InputController`, `AudioController`, calibration offsets | Master Plan pillars, UI Requirements §3.4 |
-| 2a. Progression and rewards | `RewardService`, `Progression`, `PlayerLevels`, `Scoring`, `ScoreSummary`, `PlayerDataService`, `LeaderboardService` | Player Progression & Mastery |
+| 2a. Progression and rewards | `RewardService`, `Progression`, `PlayerLevels`, `Scoring`, `ScoreSummary`, `DataController`, `LeaderboardService` | Player Progression & Mastery |
 | 2b. Social and lobby | `MultiplayerService`, `MultiplayerModes`, `PracticeLobbyCatalog`, hub stations | Hub Layout, Master Plan (coop/PvP) |
 | 3a. Supporting gameplay features | `LifeGauge`, `CrowdHype`, `FeverSystem`, cosmetics, emotes, abilities (`AbilityService`, `AbilityCatalog`), shop and monetization catalogs | Selling Animations, Player Progression §4 |
 | 3b. Bug fixing, performance, polish | `PerformanceBudget`, `VFXController` quality tiers, `FarVFXCuller`, hygiene check | Open Questions & Risks |

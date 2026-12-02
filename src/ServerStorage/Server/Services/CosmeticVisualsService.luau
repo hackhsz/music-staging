@@ -226,7 +226,7 @@ end
 
 function CosmeticVisualsService:applyEquipped(player: Player)
 	local character = player.Character
-	local profile = self.playerDataService:get(player)
+	local profile = self.playerDataService:GetData(player)
 
 	if character == nil or profile == nil or type(profile.equipped) ~= "table" then
 		return

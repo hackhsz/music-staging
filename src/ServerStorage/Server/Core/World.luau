@@ -26,7 +26,7 @@ local started = false
 -- Everyone in a match sees the host's arena; a player outside one sees their own.
 function World.RefreshArena(player: Player)
 	local matchPlayers = MatchHarness.Service:getMatchPlayers(player)
-	local hostProfile = DataInit.Get():get(matchPlayers[1])
+	local hostProfile = DataInit.Get():GetData(matchPlayers[1])
 	local arenaId = if hostProfile ~= nil then hostProfile.equipped.arena else nil
 
 	for _, matchPlayer in matchPlayers do

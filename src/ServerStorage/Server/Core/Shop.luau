@@ -14,9 +14,7 @@ local NetworkController = require(Server.Network.NetworkController)
 local Signals = require(Server.Network.Signals).Server
 local InventoryService = require(Server.Services.InventoryService)
 local PurchaseService = require(Server.Services.PurchaseService)
-local Wallet = require(Server.Data.Wallet)
-local Songs = require(Server.Data.Songs)
-local Funnels = require(script.Parent.Funnels)
+local Analytics = require(script.Parent.Analytics)
 local ProfileView = require(script.Parent.ProfileView)
 local Rewards = require(script.Parent.Rewards)
 local World = require(script.Parent.World)
@@ -29,9 +27,9 @@ Shop.Purchases = PurchaseService.new(DataInit.Get(), Rewards.Service)
 local started = false
 
 function Shop.Coins(player: Player): number
-	local profile = DataInit.Get():get(player)
+	local profile = DataInit.Get():Get(player)
 
-	return if profile ~= nil then Wallet.Balance(profile) else 0
+	return if profile ~= nil then profile.Methods.Wallet:Balance() else 0
 end
 
 function Shop.Equip(player: Player, cosmeticId: string): boolean
@@ -55,29 +53,28 @@ function Shop.Unequip(player: Player, category: string): boolean
 end
 
 function Shop.BuyCosmetic(player: Player, cosmeticId: string): (boolean, string?)
-	Funnels.Service:shop(player, "purchase_requested")
+	Analytics.Funnels:Step(player, "Shop", "purchase_requested", { cosmeticId })
 
 	local ok, reason = Shop.Inventory:purchase(player, cosmeticId)
 
 	if ok then
-		Funnels.Service:shop(player, "purchased")
-		DataInit.Get():save(player)
+		Analytics.Funnels:Step(player, "Shop", "purchased", { cosmeticId })
+		DataInit.Get():Save(player)
 	end
 
 	return ok, reason
 end
 
 function Shop.BuySong(player: Player, songId: string): (boolean, string)
-	Funnels.Service:shop(player, "purchase_requested")
+	Analytics.Funnels:Step(player, "Shop", "purchase_requested", { songId })
 
-	local playerData = DataInit.Get()
-	local profile = playerData:get(player)
+	local profile = DataInit.Get():Get(player)
 
 	if profile == nil then
 		return false, "profile_not_loaded"
 	elseif SongMapCatalog.getMap(songId) == nil then
 		return false, "unknown_song"
-	elseif SongCollection.isUnlocked(songId, profile) then
+	elseif SongCollection.isUnlocked(songId, profile.Data) then
 		return false, "already_unlocked"
 	end
 
@@ -88,14 +85,13 @@ function Shop.BuySong(player: Player, songId: string): (boolean, string)
 		return false, "locked_requirement"
 	end
 
-	if not Wallet.Spend(profile, tonumber(rule.price) or 0) then
+	if not profile.Methods.Wallet:Spend(tonumber(rule.price) or 0, "SongUnlock", songId) then
 		return false, "insufficient_funds"
 	end
 
-	Songs.Unlock(profile, songId)
-	playerData:markDirty(player)
-	Funnels.Service:shop(player, "purchased")
-	playerData:save(player)
+	profile.Methods.Songs:Unlock(songId)
+	Analytics.Funnels:Step(player, "Shop", "purchased", { songId })
+	DataInit.Get():Save(player)
 
 	return true, "purchased"
 end

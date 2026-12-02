@@ -6,7 +6,6 @@ local RunService = game:GetService("RunService")
 local Catalogs = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalogs")
 local LeagueCatalog = require(Catalogs:WaitForChild("LeagueCatalog"))
 local DataStoreRetry = require(script.Parent.DataStoreRetry)
-local Wallet = require(game:GetService("ServerStorage"):WaitForChild("Server").Data.Wallet)
 
 local STORE_PREFIX = "DanceDanceStepLeague_"
 local RETRY_OPTIONS: DataStoreRetry.Options = { attempts = 3, baseDelaySeconds = 1 }
@@ -43,23 +42,6 @@ function LeagueService.new(playerDataService: any, leaderboardService: any): Lea
 		cache = {},
 		settling = {},
 	}, LeagueService)
-end
-
-local function stateOf(profile: any): any
-	local state = profile.league
-
-	if type(state) ~= "table" then
-		state = { week = -1, tier = 1, best = {}, points = 0 }
-		profile.league = state
-	end
-
-	state.tier = LeagueCatalog.clampTier(state.tier)
-	-- Older saves kept a plain list of scores; best is now keyed by song.
-	state.best = if type(state.best) == "table" and #state.best == 0 then state.best else {}
-	state.points = tonumber(state.points) or 0
-	state.week = tonumber(state.week) or -1
-
-	return state
 end
 
 function LeagueService._write(self: LeagueService, key: string, userId: number, points: number)
@@ -136,7 +118,8 @@ end
 
 -- A new week settles the one the player last played: their place there moves their
 -- tier and pays the league coins, kept as result for the board to show.
-function LeagueService._rollover(self: LeagueService, player: Player, profile: any, state: any)
+function LeagueService._rollover(self: LeagueService, player: Player, profile: any)
+	local state = profile.Methods.League:State()
 	local week = LeagueCatalog.weekOf(os.time())
 
 	if state.week == week or self.settling[player] then
@@ -154,7 +137,8 @@ function LeagueService._rollover(self: LeagueService, player: Player, profile: a
 		self.settling[player] = nil
 
 		-- Unread standings would count as a quiet "stay"; the week settles on a later try instead.
-		if not ok then
+		-- The read yields, and the player may have left meanwhile.
+		if not ok or not profile:IsActive() then
 			return
 		end
 
@@ -163,35 +147,40 @@ function LeagueService._rollover(self: LeagueService, player: Player, profile: a
 		local coins = LeagueCatalog.CoinsFor[move]
 		local step = if move == "up" then 1 elseif move == "down" then -1 else 0
 
-		Wallet.Add(profile, coins)
-		state.result = { week = lastWeek, tier = lastTier, rank = rank, of = #rows, move = move, coins = coins }
-		state.tier = LeagueCatalog.clampTier(lastTier + step)
+		profile.Methods.Wallet:Add(coins, "League", move)
+		profile.Methods.League:StartWeek(week, LeagueCatalog.clampTier(lastTier + step), {
+			week = lastWeek,
+			tier = lastTier,
+			rank = rank,
+			of = #rows,
+			move = move,
+			coins = coins,
+		})
+
+		return
 	end
 
-	state.week = week
-	state.best = {}
-	state.points = 0
-	self.playerDataService:markDirty(player)
+	profile.Methods.League:StartWeek(week)
 end
 
 function LeagueService.refresh(self: LeagueService, player: Player)
-	local profile = self.playerDataService:get(player)
+	local profile = self.playerDataService:Get(player)
 
 	if profile ~= nil then
-		self:_rollover(player, profile, stateOf(profile))
+		self:_rollover(player, profile)
 	end
 end
 
 function LeagueService.recordRun(self: LeagueService, player: Player, songId: string, score: number)
-	local profile = self.playerDataService:get(player)
+	local profile = self.playerDataService:Get(player)
 
 	if profile == nil then
 		return
 	end
 
-	local state = stateOf(profile)
+	self:_rollover(player, profile)
 
-	self:_rollover(player, profile, state)
+	local state = profile.Methods.League:State()
 
 	-- Last week is still settling, or its read failed: this run waits for the next one.
 	if state.week ~= LeagueCatalog.weekOf(os.time()) then
@@ -204,22 +193,20 @@ function LeagueService.recordRun(self: LeagueService, player: Player, songId: st
 		return
 	end
 
-	state.best = best
-	state.points = points
-	self.playerDataService:markDirty(player)
+	profile.Methods.League:SetScores(best, points)
 	self:_write(boardKey(state.week, state.tier, LeagueCatalog.groupOf(player.UserId)), player.UserId, points)
 end
 
 -- What the This Week board shows: tier, place, the rows around the player and the
 -- gap to the promotion line.
 function LeagueService.snapshot(self: LeagueService, player: Player): { [string]: any }?
-	local profile = self.playerDataService:get(player)
+	local profile = self.playerDataService:Get(player)
 
 	if profile == nil then
 		return nil
 	end
 
-	local state = stateOf(profile)
+	local state = profile.Methods.League:State()
 	local week = LeagueCatalog.weekOf(os.time())
 	local rows = self:_read(boardKey(week, state.tier, LeagueCatalog.groupOf(player.UserId)))
 	local rank = if state.week == week then rankIn(rows, player.UserId) else nil

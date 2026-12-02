@@ -60,7 +60,7 @@ end
 
 function LeaderstatsService.refresh(self: LeaderstatsService, player: Player)
 	local stats = self.stats[player]
-	local profile = self.playerDataService:get(player)
+	local profile = self.playerDataService:GetData(player)
 
 	if stats == nil or profile == nil then
 		return

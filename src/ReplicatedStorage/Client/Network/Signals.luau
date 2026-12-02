@@ -12,5 +12,11 @@ return {
 			OnCharacterAdded = Signal.new(),
 			OnCharacterRemoving = Signal.new(),
 		},
+
+		Data = {
+			-- (object) the local profile arrived. Fired by Core/LocalDataController.
+			OnProfileLoaded = Signal.new(),
+			OnProfileReleased = Signal.new(),
+		},
 	}),
 }

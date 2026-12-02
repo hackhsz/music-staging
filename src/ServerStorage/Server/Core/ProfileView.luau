@@ -56,7 +56,7 @@ local function buildDaily(profile: any)
 end
 
 local function build(player: Player): any?
-	local profile = DataInit.Get():get(player)
+	local profile = DataInit.Get():GetData(player)
 
 	if profile == nil then
 		return nil
@@ -100,7 +100,7 @@ function ProfileView.Sync(player: Player)
 end
 
 function ProfileView.SendSongCatalog(player: Player)
-	NetworkController.SendTo(player, "SongCatalog", SongCollection.buildCatalogPayload(DataInit.Get():get(player)))
+	NetworkController.SendTo(player, "SongCatalog", SongCollection.buildCatalogPayload(DataInit.Get():GetData(player)))
 end
 
 -- One push at the end of the frame however many writes it had; nothing before the

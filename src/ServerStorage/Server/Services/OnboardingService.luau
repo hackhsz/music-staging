@@ -10,8 +10,6 @@ local Economy = require(Shared:WaitForChild("Catalogs"):WaitForChild("Economy"))
 local OnboardingCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("OnboardingCatalog"))
 local TutorialChart = require(Shared:WaitForChild("Music"):WaitForChild("TutorialChart"))
 local NetworkController = require(Server.Network.NetworkController)
-local Signals = require(Server.Network.Signals).Server
-local Wallet = require(ServerStorage:WaitForChild("Server").Data.Wallet)
 
 local STATIONS_FOLDER = "Stations"
 local ANCHOR_NAME = "Anchor"
@@ -79,26 +77,24 @@ local function stopPositions(): { [string]: Vector3 }
 	return positions
 end
 
-function OnboardingService._onboarding(self: OnboardingService, player: Player): any
-	local profile = self.playerDataService:get(player)
+-- The player's profile and its onboarding record (read-only), or nil.
+function OnboardingService._onboarding(self: OnboardingService, player: Player): (any, any)
+	local profile = self.playerDataService:Get(player)
+	local onboarding = if profile ~= nil then profile.Methods.Onboarding:Get() else nil
 
-	return if profile ~= nil and type(profile.onboarding) == "table" then profile.onboarding else nil
+	return onboarding, profile
 end
 
 function OnboardingService.push(self: OnboardingService, player: Player)
-	local onboarding = self:_onboarding(player)
+	local onboarding, profile = self:_onboarding(player)
 
 	if onboarding == nil then
 		return
 	end
 
 	if RunService:IsStudio() and Workspace:GetAttribute(STUDIO_SKIP_ATTRIBUTE) == true then
-		onboarding.tutorialDone = true
-		onboarding.done[OnboardingCatalog.TimingCheck.id] = true
-
-		for _, tip in OnboardingCatalog.Tips do
-			onboarding.done[tip.id] = true
-		end
+		profile.Methods.Onboarding:SkipAll()
+		onboarding = profile.Methods.Onboarding:Get()
 	end
 
 	local done = onboarding.done
@@ -132,7 +128,7 @@ function OnboardingService.canStartDrill(self: OnboardingService, player: Player
 end
 
 function OnboardingService.drillFinished(self: OnboardingService, player: Player, drill: number, summary: any): DrillResult?
-	local onboarding = self:_onboarding(player)
+	local onboarding, profile = self:_onboarding(player)
 
 	if onboarding == nil or TutorialChart.Drills[drill] == nil then
 		return nil
@@ -153,9 +149,8 @@ function OnboardingService.drillFinished(self: OnboardingService, player: Player
 	local advanced = passed and drill == (tonumber(onboarding.drillsPassed) or 0) + 1
 
 	if advanced then
-		onboarding.drillsPassed = drill
-		self.playerDataService:markDirty(player)
-		self.funnels:onboarding(player, TutorialChart.Drills[drill].funnelStep)
+		profile.Methods.Onboarding:MarkDrillPassed(drill)
+		self.funnels:Onboard(player, TutorialChart.Drills[drill].funnelStep)
 	end
 
 	if advanced and drill == TutorialChart.DrillCount and onboarding.tutorialDone ~= true then
@@ -169,10 +164,9 @@ end
 -- Passing the last drill or skipping both end the lesson. Only passing pays the
 -- gift, once, so a fresh account cannot skip its way to coins. Returns the coins paid.
 function OnboardingService.completeTutorial(self: OnboardingService, player: Player, earned: boolean): number
-	local profile = self.playerDataService:get(player)
-	local onboarding = self:_onboarding(player)
+	local onboarding, profile = self:_onboarding(player)
 
-	if profile == nil or onboarding == nil then
+	if onboarding == nil then
 		return 0
 	end
 
@@ -180,37 +174,30 @@ function OnboardingService.completeTutorial(self: OnboardingService, player: Pla
 
 	if earned and onboarding.giftPaid ~= true then
 		paid = Economy.Rewards.LessonGift
-		onboarding.giftPaid = true
-		Wallet.Add(profile, paid)
+		profile.Methods.Onboarding:MarkGiftPaid()
+		profile.Methods.Wallet:Add(paid, "LessonGift")
 	end
 
-	onboarding.tutorialDone = true
-	self.playerDataService:markDirty(player)
-	self.funnels:onboarding(player, "tutorial_done")
+	profile.Methods.Onboarding:MarkTutorialDone()
+	self.funnels:Onboard(player, "tutorial_done")
 	self:push(player)
-
-	if paid > 0 then
-		Signals:Fire("Data.OnProfileChanged", player)
-	end
 
 	return paid
 end
 
 function OnboardingService.completeStep(self: OnboardingService, player: Player, stepId: string)
-	local onboarding = self:_onboarding(player)
+	local onboarding, profile = self:_onboarding(player)
 
 	-- Everything after the lesson comes after it; a step cannot skip the lesson.
 	if onboarding == nil or onboarding.tutorialDone ~= true or not OnboardingCatalog.isStep(stepId) then
 		return
 	end
 
-	if onboarding.done[stepId] == true then
+	if not profile.Methods.Onboarding:MarkDone(stepId) then
 		return
 	end
 
-	onboarding.done[stepId] = true
-	self.playerDataService:markDirty(player)
-	self.funnels:onboarding(
+	self.funnels:Onboard(
 		player,
 		if stepId == OnboardingCatalog.TimingCheck.id then "timing_checked" else "tip_" .. stepId
 	)

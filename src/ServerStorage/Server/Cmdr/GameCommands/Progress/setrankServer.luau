@@ -8,14 +8,11 @@ return function(_context: any, players: { Player }, rank: number): string
 		return "A rank starts at 1."
 	end
 
-	local playerData = DataInit.Get()
-
 	for _, player in players do
-		local profile = playerData:get(player)
+		local profile = DataInit.Get():Get(player)
 
 		if profile ~= nil then
-			profile.rank = rank
-			playerData:markDirty(player)
+			profile.Methods.Progression:SetRank(rank)
 		end
 	end
 

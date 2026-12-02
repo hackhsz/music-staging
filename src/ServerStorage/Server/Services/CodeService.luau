@@ -2,8 +2,6 @@
 -- Promo codes from the Rewards window. The list lives on the server so a client
 -- cannot read the codes out of ReplicatedStorage; each pays once per player.
 
-local Wallet = require(game:GetService("ServerStorage"):WaitForChild("Server").Data.Wallet)
-
 type Code = {
 	coins: number,
 	-- Unix seconds after which the code stops working; nil never expires.
@@ -32,7 +30,7 @@ end
 
 -- Returns (ok, reason, coins paid).
 function CodeService.redeem(self: CodeService, player: Player, text: string, now: number?): (boolean, string, number)
-	local profile = self.playerDataService:get(player)
+	local profile = self.playerDataService:Get(player)
 
 	if profile == nil then
 		return false, "profile_not_loaded", 0
@@ -49,17 +47,12 @@ function CodeService.redeem(self: CodeService, player: Player, text: string, now
 		return false, "code_expired", 0
 	end
 
-	if type(profile.redeemedCodes) ~= "table" then
-		profile.redeemedCodes = {}
-	end
-
-	if profile.redeemedCodes[key] == true then
+	if profile.Methods.Codes:Has(key) then
 		return false, "already_redeemed", 0
 	end
 
-	profile.redeemedCodes[key] = true
-	Wallet.Add(profile, code.coins)
-	self.playerDataService:markDirty(player)
+	profile.Methods.Codes:Mark(key)
+	profile.Methods.Wallet:Add(code.coins, "Code", key)
 
 	return true, "code_redeemed", code.coins
 end

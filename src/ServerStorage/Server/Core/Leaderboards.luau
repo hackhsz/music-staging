@@ -44,7 +44,7 @@ local function sendBoards(player: Player)
 		NetworkController.SendTo(
 			player,
 			"LeaderboardData",
-			Leaderboards.Boards:buildPlayerPayload(snapshot, player, DataInit.Get():get(player))
+			Leaderboards.Boards:buildPlayerPayload(snapshot, player, DataInit.Get():GetData(player))
 		)
 	end
 end
@@ -61,7 +61,7 @@ local function refresh()
 end
 
 function Leaderboards.RecordXp(player: Player)
-	local profile = DataInit.Get():get(player)
+	local profile = DataInit.Get():GetData(player)
 
 	if profile ~= nil then
 		Leaderboards.Boards:recordXp(player, profile.xp or 0)

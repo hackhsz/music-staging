@@ -8,7 +8,6 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Server = ServerStorage:WaitForChild("Server")
 local ShopCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("ShopCatalog"))
 local Signals = require(Server.Network.Signals).Server
-local Wallet = require(ServerStorage:WaitForChild("Server").Data.Wallet)
 
 -- Receipts are kept so a retried ProcessReceipt never grants twice; the oldest go past this.
 local MAX_RECEIPTS = 100
@@ -101,14 +100,11 @@ function PurchaseService.refreshPasses(self: PurchaseService, player: Player)
 end
 
 function PurchaseService._markPass(self: PurchaseService, player: Player, offer: any, announce: boolean)
-	local profile = self.playerDataService:get(player)
+	local profile = self.playerDataService:Get(player)
 
-	if profile == nil or profile.passes[offer.id] == true then
+	if profile == nil or not profile.Methods.Purchases:MarkPass(offer.id) then
 		return
 	end
-
-	profile.passes[offer.id] = true
-	self.playerDataService:markDirty(player)
 
 	if announce then
 		Signals:Fire("Shop.OnRobuxGranted", player, offer.id)
@@ -117,7 +113,7 @@ end
 
 function PurchaseService.processReceipt(self: PurchaseService, receipt: any): Enum.ProductPurchaseDecision
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
-	local profile = if player ~= nil then self.playerDataService:get(player) else nil
+	local profile = if player ~= nil then self.playerDataService:Get(player) else nil
 
 	if player == nil or profile == nil then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
@@ -126,8 +122,8 @@ function PurchaseService.processReceipt(self: PurchaseService, receipt: any): En
 	local purchaseId = tostring(receipt.PurchaseId)
 
 	-- Already granted in this profile; it only counts once that grant is saved.
-	if profile.receipts[purchaseId] ~= nil then
-		return if self.playerDataService:save(player, true)
+	if profile.Methods.Purchases:HasReceipt(purchaseId) then
+		return if self.playerDataService:Save(player, true)
 			then Enum.ProductPurchaseDecision.PurchaseGranted
 			else Enum.ProductPurchaseDecision.NotProcessedYet
 	end
@@ -147,11 +143,9 @@ function PurchaseService.processReceipt(self: PurchaseService, receipt: any): En
 
 	-- The receipt stays recorded even if this save fails, so Roblox's retry saves the grant
 	-- again rather than paying it twice.
-	profile.receipts[purchaseId] = os.time()
-	self:_pruneReceipts(profile)
-	self.playerDataService:markDirty(player)
+	profile.Methods.Purchases:RecordReceipt(purchaseId, os.time(), MAX_RECEIPTS)
 
-	if not self.playerDataService:save(player, true) then
+	if not self.playerDataService:Save(player, true) then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 
@@ -164,7 +158,7 @@ function PurchaseService._grant(self: PurchaseService, player: Player, profile: 
 	local rewards = self.rewardService
 
 	if grant.kind == "coins" then
-		Wallet.Add(profile, grant.offer.coins)
+		profile.Methods.Wallet:Add(grant.offer.coins, "Purchase", grant.offer.id)
 		return grant.offer.id
 	end
 
@@ -179,10 +173,10 @@ function PurchaseService._grant(self: PurchaseService, player: Player, profile: 
 	local offer = grant.offer
 	local grants = offer.grants
 
-	Wallet.Add(profile, grants.coins or 0)
+	profile.Methods.Wallet:Add(grants.coins or 0, "Purchase", offer.id)
 
 	for _, cosmeticId in grants.cosmetics or {} do
-		profile.cosmetics[cosmeticId] = true
+		profile.Methods.Cosmetics:Grant(cosmeticId)
 	end
 
 	if grants.stagePass == true then
@@ -190,30 +184,10 @@ function PurchaseService._grant(self: PurchaseService, player: Player, profile: 
 	end
 
 	if offer.oneTime == true then
-		profile.boughtOffers[offer.id] = true
+		profile.Methods.Purchases:MarkOfferBought(offer.id)
 	end
 
 	return offer.id
-end
-
-function PurchaseService._pruneReceipts(_self: PurchaseService, profile: any)
-	local ids = {}
-
-	for id in profile.receipts do
-		table.insert(ids, id)
-	end
-
-	if #ids <= MAX_RECEIPTS then
-		return
-	end
-
-	table.sort(ids, function(a, b)
-		return profile.receipts[a] < profile.receipts[b]
-	end)
-
-	for index = 1, #ids - MAX_RECEIPTS do
-		profile.receipts[ids[index]] = nil
-	end
 end
 
 return PurchaseService

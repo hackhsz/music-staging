@@ -10,7 +10,7 @@ local BoardLayouts = require(Shared:WaitForChild("Floor"):WaitForChild("BoardLay
 local ArrivalLedger = require(Shared:WaitForChild("Core"):WaitForChild("ArrivalLedger"))
 local AbilityService = require(Server.Services.AbilityService)
 local DataInit = require(Server.Inits.Priority.DataInit)
-local Funnels = require(Server.Core.Funnels)
+local Analytics = require(Server.Core.Analytics)
 local MatchHarness = require(Server.Harnesses.MatchHarness)
 
 local abilityService = AbilityService.new()
@@ -26,14 +26,14 @@ local matchmaker = MatchHarness.Service
 -- the run funnel.
 local function logRunStep(player: Player, state: any, runStep: string, lessonStep: string?)
 	if not state.tutorial then
-		Funnels.Service:step(player, "run", state.funnelSessionId, runStep)
+		Analytics.Funnels:Step(player, "Run", runStep, nil, state.funnelSessionId)
 	elseif lessonStep ~= nil then
-		Funnels.Service:onboarding(player, lessonStep)
+		Analytics.Funnels:Onboard(player, lessonStep)
 	end
 end
 
 local function getProfile(player: Player)
-	return DataInit.Get():get(player)
+	return DataInit.Get():GetData(player)
 end
 
 return {

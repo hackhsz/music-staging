@@ -3,17 +3,14 @@ local ServerStorage = game:GetService("ServerStorage")
 local Server = ServerStorage:WaitForChild("Server")
 local DataInit = require(Server.Inits.Priority.DataInit)
 local ProfileView = require(Server.Core.ProfileView)
-local Songs = require(Server.Data.Songs)
 
 return function(_context: any, players: { Player }, songId: string): string
-	local playerData = DataInit.Get()
 	local unlocked = 0
 
 	for _, player in players do
-		local profile = playerData:get(player)
+		local profile = DataInit.Get():Get(player)
 
-		if profile ~= nil and Songs.Unlock(profile, songId) then
-			playerData:markDirty(player)
+		if profile ~= nil and profile.Methods.Songs:Unlock(songId) then
 			ProfileView.SendSongCatalog(player)
 			unlocked += 1
 		end

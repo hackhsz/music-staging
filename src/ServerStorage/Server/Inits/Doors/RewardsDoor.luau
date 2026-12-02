@@ -14,7 +14,7 @@ local RewardsDoor = {}
 function RewardsDoor.Start()
 	NetworkController.On("ClaimReward", function(player: Player, payload: any)
 		local ok, reason, reward = Rewards.Service:claimReward(player, payload.rewardId)
-		local profile = DataInit.Get():get(player)
+		local profile = DataInit.Get():GetData(player)
 
 		NetworkController.SendTo(player, "PurchaseResult", {
 			ok = ok,
@@ -32,7 +32,7 @@ function RewardsDoor.Start()
 
 	NetworkController.On("ClaimPassTier", function(player: Player, payload: any)
 		local ok, reason, reward = Rewards.Service:claimPassTier(player, math.floor(payload.tier), payload.row)
-		local profile = DataInit.Get():get(player)
+		local profile = DataInit.Get():GetData(player)
 
 		NetworkController.SendTo(player, "PurchaseResult", {
 			ok = ok,
@@ -50,7 +50,7 @@ function RewardsDoor.Start()
 
 	NetworkController.On("RedeemCode", function(player: Player, payload: any)
 		local ok, reason, coins = Rewards.Codes:redeem(player, payload.code)
-		local profile = DataInit.Get():get(player)
+		local profile = DataInit.Get():GetData(player)
 
 		NetworkController.SendTo(player, "PurchaseResult", {
 			ok = ok,

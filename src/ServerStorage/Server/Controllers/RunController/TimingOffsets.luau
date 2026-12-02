@@ -8,7 +8,6 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 local NetworkController = require(Server.Network.NetworkController)
 local DataInit = require(Server.Inits.Priority.DataInit)
-local Preferences = require(Server.Data.Preferences)
 local Context = require(script.Parent.Context)
 
 local getProfile = Context.getProfile
@@ -76,11 +75,10 @@ local function set(player: Player, payload: any)
 		entry.offset = offset
 		entry.calibrated = true
 
-		local profile = getProfile(player)
+		local profile = DataInit.Get():Get(player)
 
 		if profile ~= nil then
-			Preferences.SetTimingOffset(profile, entry.offset)
-			DataInit.Get():markDirty(player)
+			profile.Methods.Preferences:SetTimingOffset(entry.offset)
 		end
 	end
 
