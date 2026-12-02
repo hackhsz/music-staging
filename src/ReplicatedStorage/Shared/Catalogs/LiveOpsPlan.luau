@@ -8,22 +8,9 @@ LiveOpsPlan.Cadence = {
 	CosmeticDrop = "biweekly",
 }
 
-LiveOpsPlan.WeeklySongDrops = {
-	{
-		weekKey = "launch-week",
-		featuredSongIds = { "candy-pop-warmup", "first-playable-001" },
-		challenge = "Complete Candy Pop Warmup and unlock First Playable Groove.",
-		rewardSoftCurrency = 50,
-		status = "ready",
-	},
-	{
-		weekKey = "week-2-hard-unlock",
-		featuredSongIds = { "neon-idol-rush" },
-		challenge = "Earn Rank B to unlock Neon Idol Rush.",
-		rewardSoftCurrency = 75,
-		status = "scheduled_after_playtest",
-	},
-}
+-- { weekKey, featuredSongIds, challenge, rewardSoftCurrency, status } per drop, newest last.
+-- Empty until a weekly drop is scheduled for a song in the catalog.
+LiveOpsPlan.WeeklySongDrops = {}
 
 LiveOpsPlan.SongDropWorkflow = {
 	"Source or generate rights-cleared audio.",
@@ -31,7 +18,7 @@ LiveOpsPlan.SongDropWorkflow = {
 	"Playtest timing with docs/timing-skill-gap-qa.md.",
 	"Upload audio under Derail Games and fill AudioCatalog.audioAssetId.",
 	"Add song metadata, unlock rule, and weekly drop entry.",
-	"Run static checks, Rojo build, Studio smoke test, then deploy.",
+	"Run the specs, sync with Argon, smoke test in Studio, then publish.",
 }
 
 LiveOpsPlan.Requirements = {

@@ -6,13 +6,17 @@ local StagePassCatalog = {}
 export type Reward = { kind: string, amount: number?, cosmeticId: string? }
 export type Tier = { free: Reward, pass: Reward }
 export type State = { season: string, points: number, claimedFree: { [string]: boolean }, claimedPass: { [string]: boolean }, passOwned: boolean }
+export type Season = { id: string, name: string, startUtc: number, weeks: number }
+export type Current = { id: string, name: string, startUtc: number, endsUtc: number, weeks: number, cycle: number }
 
-StagePassCatalog.Season = {
-	id = "blooming-sky",
-	name = "BLOOMING SKY",
-	startUtc = 1794787200,
-	weeks = 4,
-}
+local WEEK_SECONDS = 7 * 86400
+
+-- In start order. A season that ends before the next one starts runs again as a fresh season
+-- of the same length and rewards (id "<id>-2", "-3"...), so the pass never stops between
+-- seasons; points and claims start over each time.
+StagePassCatalog.Seasons = {
+	{ id = "blooming-sky", name = "BLOOMING SKY", startUtc = 1794787200, weeks = 4 },
+} :: { Season }
 StagePassCatalog.PointsPerSong = 20
 StagePassCatalog.PointsPerTier = 200
 StagePassCatalog.Rows = { free = true, pass = true } :: { [string]: boolean }
@@ -43,28 +47,62 @@ StagePassCatalog.Tiers = {
 	{ free = coins(200), pass = cosmetic("gold-wand-001") },
 } :: { Tier }
 
-function StagePassCatalog.weekOf(now: number): number
-	local week = math.floor((now - StagePassCatalog.Season.startUtc) / (7 * 86400)) + 1
+-- The season on at now: the last one started, or its repeat. Before the first season starts,
+-- the first one.
+function StagePassCatalog.seasonAt(now: number): Current
+	local seasons = StagePassCatalog.Seasons
+	local index = 1
 
-	return math.clamp(week, 1, StagePassCatalog.Season.weeks)
+	for at, season in seasons do
+		if season.startUtc <= now then
+			index = at
+		end
+	end
+
+	local season = seasons[index]
+	local following = seasons[index + 1]
+	local length = season.weeks * WEEK_SECONDS
+	local cycle = math.max(0, math.floor((now - season.startUtc) / length))
+	local startUtc = season.startUtc + cycle * length
+	local endsUtc = startUtc + length
+
+	if following ~= nil then
+		endsUtc = math.min(endsUtc, following.startUtc)
+	end
+
+	return {
+		id = if cycle == 0 then season.id else ("%s-%d"):format(season.id, cycle + 1),
+		name = season.name,
+		startUtc = startUtc,
+		endsUtc = endsUtc,
+		weeks = season.weeks,
+		cycle = cycle,
+	}
 end
 
-function StagePassCatalog.endsUtc(): number
-	return StagePassCatalog.Season.startUtc + StagePassCatalog.Season.weeks * 7 * 86400
+function StagePassCatalog.weekOf(now: number): number
+	local season = StagePassCatalog.seasonAt(now)
+	local week = math.floor((now - season.startUtc) / WEEK_SECONDS) + 1
+
+	return math.clamp(week, 1, season.weeks)
+end
+
+function StagePassCatalog.endsUtc(now: number): number
+	return StagePassCatalog.seasonAt(now).endsUtc
 end
 
 function StagePassCatalog.tierFor(points: number): number
 	return math.clamp(math.floor(points / StagePassCatalog.PointsPerTier), 0, #StagePassCatalog.Tiers)
 end
 
--- A profile's pass state for the current season; a state from an earlier season starts over.
-function StagePassCatalog.fresh(): State
-	return { season = StagePassCatalog.Season.id, points = 0, claimedFree = {}, claimedPass = {}, passOwned = false }
+-- A profile's pass state for the season on at now; a state from an earlier season starts over.
+function StagePassCatalog.fresh(now: number): State
+	return { season = StagePassCatalog.seasonAt(now).id, points = 0, claimedFree = {}, claimedPass = {}, passOwned = false }
 end
 
-function StagePassCatalog.normalize(state: any): State
-	if type(state) ~= "table" or state.season ~= StagePassCatalog.Season.id then
-		return StagePassCatalog.fresh()
+function StagePassCatalog.normalize(state: any, now: number): State
+	if type(state) ~= "table" or state.season ~= StagePassCatalog.seasonAt(now).id then
+		return StagePassCatalog.fresh(now)
 	end
 
 	state.points = math.max(tonumber(state.points) or 0, 0)
@@ -118,11 +156,13 @@ function StagePassCatalog.snapshot(state: State, now: number): { [string]: any }
 		})
 	end
 
+	local season = StagePassCatalog.seasonAt(now)
+
 	return {
-		seasonName = StagePassCatalog.Season.name,
+		seasonName = season.name,
 		week = StagePassCatalog.weekOf(now),
-		weeks = StagePassCatalog.Season.weeks,
-		endsUtc = StagePassCatalog.endsUtc(),
+		weeks = season.weeks,
+		endsUtc = season.endsUtc,
 		points = state.points,
 		tier = reached,
 		pointsPerTier = StagePassCatalog.PointsPerTier,

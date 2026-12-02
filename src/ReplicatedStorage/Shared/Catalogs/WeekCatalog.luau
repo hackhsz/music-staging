@@ -27,36 +27,31 @@ export type Upcoming = { event: Event, start: number }
 local DAY_SECONDS = 86400
 local WEEK_SECONDS = 7 * DAY_SECONDS
 local MONDAY = 2
-local SATURDAY = 7
 
 WeekCatalog.Events = {
-	{
-		id = "live-show",
-		title = "SATURDAY LIVE SHOW",
-		blurb = "Play the week's new song together.",
-		sticker = "NEW SONG",
-		minutes = 45,
-		featured = true,
-		followable = true,
-		weekday = SATURDAY,
-		hourUtc = 15,
-	},
 	{
 		id = "league-results",
 		title = "LEAGUE RESULTS",
 		blurb = "The top places move up a tier and everyone is paid.",
 		minutes = 0,
+		featured = true,
 		weekday = MONDAY,
 		hourUtc = 0,
 	},
-	{
+} :: { Event }
+
+-- The Stage Pass season's end, which moves with the season on at now.
+local function seasonEnd(now: number): Event
+	local season = StagePassCatalog.seasonAt(now)
+
+	return {
 		id = "season-end",
-		title = StagePassCatalog.Season.name .. " ENDS",
+		title = season.name .. " ENDS",
 		blurb = "Last day to claim this season's Stage Pass rewards.",
 		minutes = 0,
-		startUtc = StagePassCatalog.endsUtc(),
-	},
-} :: { Event }
+		startUtc = season.endsUtc,
+	}
+end
 
 -- When the event next starts, in UTC seconds; one that is on now counts as next. nil once a
 -- one-off is over, or for an entry with no time at all.
@@ -85,8 +80,11 @@ end
 -- Every event still to come, soonest first.
 function WeekCatalog.upcoming(now: number): { Upcoming }
 	local list: { Upcoming } = {}
+	local events = table.clone(WeekCatalog.Events)
 
-	for _, event in WeekCatalog.Events do
+	table.insert(events, seasonEnd(now))
+
+	for _, event in events do
 		local start = WeekCatalog.nextStart(event, now)
 
 		if start ~= nil then

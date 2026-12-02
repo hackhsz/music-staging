@@ -1,9 +1,9 @@
 local SocialRewards = {}
 
--- The community group. While it is nil the group reward is a thank-you anyone can
--- claim; once set, the server checks membership before it pays, and members get
--- the group perks below.
-SocialRewards.GroupId = nil :: number?
+-- The community group, the group that owns the place. The server checks membership before
+-- it pays the group reward, and members get the group perks below; nil turns the check off
+-- and makes the reward a thank-you anyone can claim.
+SocialRewards.GroupId = 237122099 :: number?
 SocialRewards.GroupCosmeticId = "group-star-aura-001"
 SocialRewards.GroupDailyGiftMultiplier = 2
 SocialRewards.GroupPerks = { "+150 BEAT COINS", "GROUP STAR AURA", "2X DAILY GIFT" }

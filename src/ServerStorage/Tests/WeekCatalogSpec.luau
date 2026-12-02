@@ -48,7 +48,18 @@ return {
 		local hero = WeekCatalog.featured(MONDAY_2026_11_23)
 
 		assert(hero ~= nil and hero.event.featured == true, "no featured event for the hero")
-		expect(WeekCatalog.isLive(SATURDAY_SHOW + 60), true, "live during the show")
-		expect(WeekCatalog.isLive(SATURDAY_SHOW - 60), false, "not live before it")
+		expect(WeekCatalog.isLive(MONDAY_2026_11_23), false, "an instant event is never live")
+	end,
+
+	["the season's end is on the board and follows the season"] = function()
+		local ends = nil
+
+		for _, entry in WeekCatalog.upcoming(MONDAY_2026_11_23) do
+			if entry.event.id == "season-end" then
+				ends = entry.start
+			end
+		end
+
+		expect(ends, 1794787200 + 28 * DAY, "the first season ends after its four weeks")
 	end,
 }
