@@ -36,6 +36,20 @@ RemoteContract.Events = {
 			"events",
 			"lesson",
 			"tutorial",
+			"awaitStart",
+			"startTile",
+			"countIn",
+		},
+	},
+	-- A song that waited for its dancers on their start tiles goes: its start time, and the
+	-- beats it counts in before it.
+	SongGo = {
+		name = "SongGo",
+		direction = "server_to_client",
+		payload = {
+			"serverStartTime",
+			"startSharedTime",
+			"countIn",
 		},
 	},
 	-- The server sees a replicated position 140-300 ms late, which is far too
@@ -112,6 +126,21 @@ RemoteContract.Events = {
 			"shielded",
 			"shieldReady",
 			"reason",
+		},
+	},
+	-- A pattern set settled: cleared or not, the bonus score its payoff added, the effect and
+	-- crowd reaction to play, and whether its emerged pattern now plays.
+	SetResult = {
+		name = "SetResult",
+		direction = "server_to_client",
+		payload = {
+			"index",
+			"id",
+			"cleared",
+			"score",
+			"effect",
+			"crowd",
+			"emerges",
 		},
 	},
 	ItemResult = {
@@ -227,6 +256,14 @@ RemoteContract.Events = {
 		direction = "client_to_server",
 		payload = {
 			modeId = "string",
+		},
+		rateLimitPerSecond = 2,
+	},
+	MarkStageRevealed = {
+		name = "MarkStageRevealed",
+		direction = "client_to_server",
+		payload = {
+			stageId = "string",
 		},
 		rateLimitPerSecond = 2,
 	},
@@ -508,7 +545,7 @@ RemoteContract.Events = {
 		},
 		rateLimitPerSecond = 2,
 	},
-	-- A funnel step only the client sees (FunnelCatalog marks which).
+	-- A funnel step only the client sees (Shared/Analytics/Funnels marks which).
 	ReportFunnelStep = {
 		name = "ReportFunnelStep",
 		direction = "client_to_server",

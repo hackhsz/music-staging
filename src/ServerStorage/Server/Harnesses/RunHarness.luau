@@ -23,6 +23,8 @@ local LifeGauge = require(Shared:WaitForChild("Gameplay"):WaitForChild("LifeGaug
 local CoreRules = require(Shared:WaitForChild("Core"):WaitForChild("CoreRules"))
 local ArrivalLedger = require(Shared:WaitForChild("Core"):WaitForChild("ArrivalLedger"))
 local SongSchema = require(Shared:WaitForChild("Music"):WaitForChild("SongSchema"))
+local Resolver = require(Shared.Rhythm.Difficulty.Resolver)
+local Augmenter = require(Shared.Rhythm.Difficulty.Augmenter)
 local Signals = require(Server.Network.Signals).Server
 local NetworkController = require(Server.Network.NetworkController)
 local CoreInit = require(Server.Inits.Priority.CoreInit)
@@ -30,9 +32,10 @@ local RunController = require(Server.Controllers.RunController)
 local Onboarding = require(Server.Core.Onboarding)
 local ProfileView = require(Server.Core.ProfileView)
 local World = require(Server.Core.World)
-local Funnels = require(Server.Core.Funnels)
+local Analytics = require(Server.Core.Analytics)
 local Audit = require(Server.Controllers.RunController.Audit)
 local Context = require(Server.Controllers.RunController.Context)
+local ProgressionHarness = require(Server.Harnesses.ProgressionHarness)
 local Judge = require(Server.Controllers.RunController.Judge)
 local TimingOffsets = require(Server.Controllers.RunController.TimingOffsets)
 
@@ -95,7 +98,11 @@ local function sendSongCatalog(player: Player)
 end
 
 -- A shared start time puts every player in a match on the same beat.
-local function startSession(player: Player, songId: string?, sharedStartTime: number?)
+-- A song's start group is the dancers it waits for on their start tiles: the player alone, or
+-- both players of a match.
+type StartGroup = { members: { Player }, firstOnAt: number?, started: boolean }
+
+local function startSession(player: Player, songId: string?, sharedStartTime: number?, group: StartGroup?)
 	local map = if songId ~= nil then SongMapCatalog.getTutorialDrill(songId) or SongMapCatalog.getMap(songId) else nil
 
 	if map == nil then
@@ -133,6 +140,18 @@ local function startSession(player: Player, songId: string?, sharedStartTime: nu
 	-- whatever shape the floor is.
 	map = mapForLayout(map, if coreMode == CoreRules.Modes.Highway then HIGHWAY_LAYOUT else layoutId)
 
+	local runProfile = Resolver.resolve(map)
+
+	if padFloor then
+		map = Augmenter.apply(map, runProfile)
+	end
+
+	local awaitStart = padFloor and map.tutorial ~= true and map.countIn ~= nil and map.startTile ~= nil
+
+	if awaitStart then
+		startTime = os.clock() + Timing.StartPendingSeconds
+	end
+
 	local now = os.clock()
 	local slot, slotCount = matchmaker:getFloorFor(player)
 
@@ -144,10 +163,11 @@ local function startSession(player: Player, songId: string?, sharedStartTime: nu
 	local previous = sessions[player]
 
 	if previous ~= nil then
-		previous:Destroy()
+		previous:Destroy("Replaced")
 	end
 
 	sessions[player] = RunController.new(player, {
+		tags = ProgressionHarness.TagRun(player, map.id, map.tutorial == true),
 		slot = slot,
 		origin = origin,
 		session = RhythmSession.new(map, startTime),
@@ -178,6 +198,9 @@ local function startSession(player: Player, songId: string?, sharedStartTime: nu
 		funnelSessionId = HttpService:GenerateGUID(false),
 		funnelFirstHit = false,
 		funnelHalfway = false,
+		awaitingStart = awaitStart,
+		startGroup = group or { members = { player }, started = false },
+		runProfile = runProfile,
 	})
 
 	local started = sessions[player]
@@ -209,6 +232,9 @@ local function startSession(player: Player, songId: string?, sharedStartTime: nu
 		events = events,
 		lesson = map.lesson,
 		tutorial = started.tutorial,
+		awaitStart = awaitStart,
+		startTile = map.startTile,
+		countIn = map.countIn,
 	})
 
 	local profile = getProfile(player)
@@ -216,8 +242,10 @@ local function startSession(player: Player, songId: string?, sharedStartTime: nu
 	logRunStep(player, started, "started", "tutorial_started")
 
 	if not started.tutorial then
-		Funnels.Service:onboarding(player, "first_song_started")
+		Analytics.Funnels:Onboard(player, "first_song_started")
 	end
+
+	Signals:Fire("Run.OnStarted", player, map.id, started.tutorial == true)
 
 	matchmaker:updateScore(player, 0, 0, 0)
 end
@@ -225,14 +253,70 @@ end
 -- Starts one song for everyone in a match, on the same start time.
 local function startMatchSong(players: { Player }, songId: string?)
 	local startTime = os.clock() + Timing.CountdownSeconds
+	local group: StartGroup = { members = players, started = false }
+
 	if players[1] ~= nil then
 		matchmaker:resetMatch(players[1])
 	end
 
 	for _, matchPlayer in players do
 		if matchPlayer.Parent == Players then
-			startSession(matchPlayer, songId, startTime)
+			startSession(matchPlayer, songId, startTime, group)
 		end
+	end
+end
+
+local function onStartTile(state: any): boolean
+	local start = state.session.map.startTile
+	local coord = state.currentCoord
+
+	return coord ~= nil and coord.x == start.x and coord.y == start.y
+end
+
+-- A waiting song goes once every dancer in its group stands on their start tile, or
+-- Timing.StartWaitSeconds after the first one does; all of them count in from the same time.
+local function tryStart(group: StartGroup, now: number)
+	if group.started then
+		return
+	end
+
+	local waiting = {}
+	local ready = true
+
+	for _, member in group.members do
+		local state = sessions[member]
+
+		if state ~= nil and state.awaitingStart then
+			table.insert(waiting, state)
+
+			if onStartTile(state) then
+				group.firstOnAt = group.firstOnAt or now
+			else
+				ready = false
+			end
+		end
+	end
+
+	local waited = group.firstOnAt ~= nil and now - group.firstOnAt >= Timing.StartWaitSeconds
+
+	if #waiting == 0 or not (ready or waited) then
+		return
+	end
+
+	group.started = true
+
+	local map = waiting[1].session.map
+	local startTime = now + Timing.StartLeadSeconds + (map.countIn or 0) * Timing.beatSeconds(map.bpm)
+	local sharedStart = startTime - os.clock() + Workspace:GetServerTimeNow()
+
+	for _, state in waiting do
+		state.awaitingStart = false
+		state.session:begin(startTime)
+		NetworkController.SendTo(state.player, "SongGo", {
+			serverStartTime = startTime,
+			startSharedTime = sharedStart,
+			countIn = map.countIn,
+		})
 	end
 end
 
@@ -289,6 +373,10 @@ local function setPaused(player: Player, payload: any)
 	end
 
 	if state.matchRun and matchmaker:getRivalFor(player) ~= nil then
+		return
+	end
+
+	if state.awaitingStart then
 		return
 	end
 
@@ -435,7 +523,10 @@ function RunHarness.Start()
 		local now = os.clock()
 
 		for player, state in sessions do
-			if player.Parent == Players and state.session ~= nil and not state.session:isFinished() and not state.paused then
+			if player.Parent == Players and state.awaitingStart then
+				updatePositionAudit(player, state, now)
+				tryStart(state.startGroup, now)
+			elseif player.Parent == Players and state.session ~= nil and not state.session:isFinished() and not state.paused then
 				updatePositionAudit(player, state, now)
 
 				for _, reason in state.ledger:expire(now) do

@@ -1,12 +1,15 @@
 --!strict
 -- One player's run on the server: the state the judge reads and writes, and the Run
--- object every client follows. RunHarness makes one when a song starts and destroys
--- it when the next one starts or the player leaves; the judge modules beside this one
--- act on its state.
+-- object every client follows. RunHarness makes one when a song starts, with the tags
+-- progression gave it, and destroys it when the next one starts or the player leaves; the
+-- judge modules beside this one act on its state. End(reason, result) is the run's one end,
+-- announced on Run.OnEnded (player, reason, result?).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Signals = require(ServerStorage:WaitForChild("Server").Network.Signals).Server
 local ObjectScope = require(Shared.Packages.ObjectScope)
 local RunObject = require(Shared.Objects.Run.RunObject)
 local Scoring = require(Shared.Core.Scoring)
@@ -45,6 +48,8 @@ function RunController.new(player: Player, fields: { [string]: any }): any
 	local map = self.session.map
 
 	self.player = player
+	self.tags = self.tags or {}
+	self.endReason = nil
 	player:SetAttribute(IN_RUN_ATTRIBUTE, true)
 
 	self.object = ObjectScope.CreateReplicator(ADDRESS, RunObject.IdFor(player), {
@@ -59,6 +64,7 @@ function RunController.new(player: Player, fields: { [string]: any }): any
 		StepCount = #map.steps,
 		Life = self.life,
 		MaxLife = LifeGauge.Max,
+		Tags = copy(self.tags),
 	})
 
 	return self
@@ -91,7 +97,16 @@ function RunController.Sync(self: any, now: number)
 		Paused = self.paused == true,
 		Completed = self.completed == true,
 		Failed = self.failedRun == true,
+		Pattern = self.lastPattern or "",
+		SetsCleared = self.setsCleared or 0,
 	}
+
+	local setResults = self.setResults
+
+	if setResults ~= nil and self.syncedSets ~= self.setsJudged then
+		self.syncedSets = self.setsJudged
+		values.SetResults = table.clone(setResults)
+	end
 
 	-- Converted only when Fever's end moves, or every write would carry a new float.
 	local feverUntil = self.feverState.activeUntil or 0
@@ -121,7 +136,42 @@ function RunController.SetAbilities(self: any, abilities: { [string]: any })
 	object:Set("Abilities", value)
 end
 
-function RunController.Destroy(self: any)
+-- The run's end, once: Completed or Failed with its RunResult, or Left or Replaced with none.
+function RunController.End(self: any, reason: string, result: any?)
+	if self.endReason ~= nil then
+		return
+	end
+
+	self.endReason = reason
+
+	local object = self.object
+
+	if object ~= nil and object:IsAlive() then
+		local values: { [string]: any } = { EndReason = reason }
+
+		if result ~= nil then
+			values.Result = copy(result)
+		end
+
+		object:SetMany(values)
+	end
+
+	Signals:Fire("Run.OnEnded", self.player, reason, result)
+end
+
+-- What progression made of the finished run.
+function RunController.SetOutcomes(self: any, outcomes: { any })
+	local object = self.object
+
+	if object ~= nil and object:IsAlive() then
+		object:Set("Outcomes", copy(outcomes))
+	end
+end
+
+-- A run still going when it is destroyed ends as Left, or as the reason given.
+function RunController.Destroy(self: any, reason: string?)
+	self:End(reason or "Left")
+
 	local object = self.object
 	self.object = nil
 	self.player:SetAttribute(IN_RUN_ATTRIBUTE, false)

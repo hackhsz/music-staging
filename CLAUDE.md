@@ -23,9 +23,9 @@ in `src/` on the strength of either.
 
 This is the part most likely to be misunderstood, so it is stated first.
 
-**Plain steps are not tapped.** The server telegraphs the target tile a travel window ahead (4 beats
-on easy, 3 on normal, hard and expert). The player walks onto it. When the beat lands, the server looks
-at where the player is standing:
+**Plain steps are not tapped.** The server telegraphs the target tile a travel window ahead (the pattern
+spec's warning time: 4 beats on easy, 4 for normal's first 32 beats then 2, 2 on hard). The player walks
+onto it. When the beat lands, the server looks at where the player is standing:
 
 - Settled on the tile for at least half a beat: **Perfect**
 - Settled for at least 150 ms: **Great**
@@ -42,6 +42,13 @@ Leaving a hold early downgrades to Good at 60% held, otherwise Miss.
 
 **Danger steps are judged by avoidance.** Standing anywhere except the danger tile when the beat
 lands is a Perfect; standing on it is a Miss.
+
+**Sets count on any of their tiles.** An either/or or a zone step is hit standing on any one of its
+tiles, and a hold on several tiles is held on the one landed on. A shape (`all`) is cleared by standing
+on every one of its tiles, in any order, before it drains: all of them is a Perfect, half or more a Good.
+
+**A song starts on the start tile.** It waits for the dancer on the centre tile, then counts in four
+beats at its tempo (a match waits for both dancers, or `Timing.StartWaitSeconds` after the first).
 
 `Shared/Core/Timing.luau` owns every window and difficulty profile. Never hard-code a timing number
 anywhere else.
@@ -67,8 +74,12 @@ src/
                                    one, Resolver flattens them into paths, Namespace builds them, Signals re-fires
                                    them on the client by path
     Objects/                       replicated classes (ObjectScope), one folder per namespace: Run.RunObject (one
-                                   player's run: identity, score, combo, grades, life, hype, Fever, pause, abilities),
+                                   player's run: identity, score, combo, grades, life, hype, Fever, pause, abilities,
+                                   its progression tags, and how it ended: EndReason, Result, Outcomes, OnEnded),
                                    Testing.MockObject
+    Progression/                   what progression says about a run, both sides: RunTags (what a run counts for:
+                                   StageLevel, Keeper), RunResult (a finished run, from its summary or simulated),
+                                   Outcomes (what ingesting it produced, each kind with its Progress signal), Types
     Core/                          the judge's rules, the same on server and client
       Timing                       judgement windows, difficulty profiles, stand-and-wait grading
       CoreRules                    the play modes and the grade each gives
@@ -77,27 +88,41 @@ src/
       ArrivalLedger                the client's landing reports, held until the server's view confirms them
       Scoring  ScoreSummary        points, combo, per-grade counters, end-of-run rank
     Gameplay/                      LifeGauge, CrowdHype, FeverSystem (the three run-state meters); Abilities (charge,
-                                   cooldowns, timed effects, verdict changes); HighwayLanes; MultiplayerModes
+                                   cooldowns, timed effects, verdict changes); HighwayLanes; MultiplayerModes;
+                                   SongCollectionReads (the reads of the player's SongCollection record, both sides)
     Floor/                         Board (floor maths for the active layout; coord <-> world; a floor per player),
                                    BoardLayouts (the floor shapes and the chart remap onto each), TileState,
-                                   StepPlanner (neighbours, tap paths, the buffered step queue), StraightSteps (easy and
-                                   normal targets on the dancer's row or column), StageBlockout (where the arena's zones sit)
+                                   StepPlanner (neighbours, tap paths, the buffered step queue), StageBlockout (where the
+                                   arena's zones sit)
     Music/                         SongSchema (chart validation), SongMapCatalog (the catalog), SongCollection (unlock
                                    rules), TutorialChart (the first-join lesson: one drill per step type)
-      Songs/                       the charts in the catalog, written by scripts/ and never by hand; for now
+      Songs/                       a folder per song in the catalog: the song (init: tempo, first beat, sections)
+                                   and a pattern chart per difficulty (Easy, Normal, Hard), written by
+                                   scripts/chart-audio.py and scripts/chart-patterns.py and never by hand; for now
                                    Our Hearts, I Don't Wait, Under the Starlight, Just a Little Static and Do You Read Me
+    Rhythm/                        the Dance Pad Pattern Spec: Patterns (the library, one plain-data module per
+                                   pattern by family, which scripts/music reads too), PatternSets (patterns played as
+                                   one, with a payoff; IN-START opens every chart), PatternCompiler (a song and a chart
+                                   into the map a run plays), Reach (the reach and readability rules), and
+                                   Difficulty: Tiers (the spec's difficulty table), Resolver (a run's RunProfile),
+                                   Augmenter and Passes (passes and amplifiers on a run's copy of the chart)
     Configurations/                PlayerSettings (every Settings window option; the server checks changes against it),
                                    InputStrategy (per-device modes and input tunables), PerformanceBudget, HudContract,
-                                   Testers (who may run Cmdr commands in a live server)
+                                   Testers (who may run Cmdr commands in a live server), Stages (the stages in
+                                   order, registered with RegisterStageRecord: songs, difficulties, Keeper, reward;
+                                   the stage meter, the Keeper threshold and the rating)
     Avatar/                        CosmeticBuilds (how a cosmetic looks on a character, real avatar and try-on preview),
                                    DancePoses
     Catalogs/                      cosmetics, emotes, characters, stages, themes, audio, VFX, abilities
                                    (AbilityCatalog), achievements, economy, levels and the other content tables
     Policies/                      rights, UGC and monetization guardrails (see Rights, below)
+    Analytics/                     what the game reports to Roblox Analytics: Funnels (the funnels and their steps),
+                                   Economy (currencies, categories, reasons), Progression (paths and custom events)
   ServerStorage/Server/            server-only modules, never replicated
     Packages/                      third-party code: ProfileStore (1.0.3), ReplicaServer, Cmdr (AB Testing Place's copy)
     Cmdr/                          this game's Cmdr: GameHooks (Permissions: Studio or a tester), GameTypes (songId),
-                                   GameCommands (givecoins, unlocksong, playsong, setrank); each command is a
+                                   GameCommands (givecoins, unlocksong, playsong, setrank; givestage, revokestage,
+                                   clearlevel, progress, resetprogress drive the stages without playing); each is a
                                    definition module and its <name>Server module, calling the same public methods
     Inits/CmdrInit                 registers Cmdr's types, hooks and commands and stamps testers on join
     Network/Signals                the server's signal registry: every server event other modules listen to
@@ -105,33 +130,46 @@ src/
     Inits/Priority/CoreInit        turns player join and leave and character spawns into Network/Signals (runs first)
     Inits/Priority/NetworkInit     creates every RemoteEvent from RemoteContract, builds the ByteNet packets and
                                    starts ObjectScope
-    Inits/Priority/DataInit        loads each player's profile on join, releases it on leave, autosaves on TickClock;
-                                   Get() hands out PlayerDataService, ObserveLoaded(fn) each loaded profile
-    Inits/Doors/                   one per system (Shop, Rewards, Profile, Match, Market, World, Onboarding, Run):
+    Inits/Priority/DataInit        builds the DataController; Get() hands it out, ObserveLoaded(fn) each loaded profile
+    Inits/Doors/                   one per system (Shop, Rewards, Profile, Match, Market, World, Onboarding, Run,
+                                   Progression):
                                    binds its asks on NetworkController and hands each to its owner
-    Inits/Systems                  starts the Cores and MatchHarness
+    Inits/Systems                  starts the Cores, MatchHarness and ProgressionHarness
     Core/                          one singleton per system, each owning its services (Start() is idempotent):
                                    Rewards (payouts, codes), Shop (equip, cosmetic and song purchases, Robux),
                                    ProfileView (builds the client's profile view and pushes it), World (cosmetics on
                                    the character, stations, the arena each player sees), Leaderboards (boards,
-                                   league, podium, leaderstats), Market, Onboarding, Funnels, and RunResults (what a
+                                   league, podium, leaderstats), Market, Onboarding, Analytics (funnels, economy and
+                                   progression logs, fed by signals), and RunResults (what a
                                    finished run pays, ranks and reports to the match)
-    Data/                          the one writer of each profile record: Wallet (coins), Songs (unlocks),
-                                   Preferences (play mode, stage marks, ability loadout, settings, timing offset)
+    Controllers/DataController     player data (AB Testing Place's, ported): ProfileStore sessions, the PlayerData
+                                   replica, autosave, the schema (Template) and its Migration; ProfileObject is one
+                                   loaded profile, and Metamethods/ holds one record module per profile key group,
+                                   mounted at object.Methods.<Name> (Wallet, Songs, Preferences, Cosmetics,
+                                   Progression, Stats, Achievements, Daily, Claims, StagePass, SetRoad, Purchases,
+                                   Onboarding, Analytics, League, Codes, Stall, Legacy, and SongCollection: the songs
+                                   and stages owned, each level's best and first beat, each Keeper's state)
     Harnesses/MatchHarness         owns MultiplayerService: adds each loaded player, clears them on leave
     Inits/RunInit                  starts RunHarness
     Harnesses/RunHarness           players and their runs: starts a song solo or for a match, pauses, ends a run on
                                    leave, and steps every run's judge each Heartbeat
     Controllers/RunController      one run: its state and its Run object (Sync writes the meters); beside it the
                                    judge, split by job: Judge (the per-frame step), OnBeatJudge, HighwayJudge,
-                                   Inputs (run input), Verdicts (scoring a verdict, the end of a run), Audit
-                                   (position and anti-cheat), TimingOffsets, Context (what they share)
+                                   Inputs (run input), Verdicts (scoring a verdict, the end of a run), Sets (pattern
+                                   sets: clears, payoffs, emerged patterns), Audit (position and anti-cheat),
+                                   TimingOffsets, Context (what they share); End and SetOutcomes record how the run
+                                   ended and what progression made of it
+    Controllers/ProgressionController  the progression rules: Ingestion/ holds one rule per run tag kind (StageLevel:
+                                   a level's record and the stage meter; Keeper: the Keeper challenge), each tagging
+                                   a starting run and ingesting its result into outcomes
+    Harnesses/ProgressionHarness   players and progression: a PlayerProgressionController per loaded profile tags
+                                   each run as it starts and ingests it as it ends (the outcomes go on the Run object
+                                   and the Progress signals), keeps the visit's history and opens Keepers earned
     Inits/FeatureRegistry          requires the catalog modules so they load and validate
     Inits/BootLog                  a boot log line
     Inits/World/                   the island's tagged props: photo-pose flowers, star flashes, sparks, teleport doors,
                                    the band switch (a part tagged BandSwitch flips its parent's Active attribute)
     Services/                      classes constructed with .new() by the Core or harness that owns them
-      PlayerDataService            profiles on ProfileStore (session-locked), schema migration, the old-store import
       ProfileViewService           replicates each player's profile view through Replica, changed keys only
       RewardService                song payouts, achievements, XP, daily challenges, the play-time gifts
       InventoryService             cosmetic purchase and equip
@@ -142,15 +180,23 @@ src/
       AbilityService               fires a run's abilities and applies them to its verdicts (for RunController)
       StationService               in a hub place, the stations' Pick a Song prompts and the trip back from the stage
       DataStoreRetry               the shared DataStore budget wait and retry loop
-      FunnelService                logs FunnelCatalog's funnels to AnalyticsService
+      AnalyticsSender              the one caller of AnalyticsService: rate budget, queue, Studio recorder
+      FunnelService                funnel steps: onboarding and one-time stamps, recurring sessions, play time
+      EconomyService               coin moves bundled per reason, and a holdings snapshot on join
+      ProgressionService           stage challenges as progression events, and the custom progression events
       OnboardingService            lesson drills passed, steps and tips done, the one-time gift; pushed to the client
   ReplicatedStorage/Client/        client-only modules, started by the Client entry script
     Inits/Priority/CoreInit        turns the local character's spawns into Network/Signals (runs first)
     Inits/Priority/NetworkInit     starts NetworkController (the packet listeners) and ObjectScope
     Inits/CmdrInit                 opens the F2 command panel for testers and in Studio
     Inits/Main                     wiring only: builds the views and controllers, hands each its deps, starts them
-    Core/                          a client Core per system, the client's view of it: ClientProfile (the profile view),
-                                   ClientRun (the local player's Run object: Get, Watch(field, fn), Changed), and
+    Inits/ClientData               starts Core/LocalDataController and hands out the local profile
+    Core/                          a client Core per system, the client's view of it: LocalDataController (the raw
+                                   profile, with reading twins of the server's record modules), ClientProfile (the
+                                   profile view),
+                                   ClientRun (the local player's Run object: Get, Watch(field, fn), Changed),
+                                   ClientProgression (the stages, the reveals waiting, the run's tags and outcomes;
+                                   Changed, RunOutcomes), and
                                    Frame, the rhythm's per-frame loop (Bind(phase, fn) runs the mover, the run, the
                                    audio clock and held input in a fixed order; Count() for frame-rate checks)
     Inits/StageBlockoutRenderer    binds Workspace.Arena and keeps it on the beat
@@ -173,6 +219,8 @@ src/
       ProgressController           queues what a run gained: the stage-up reveal, then achievement and daily toasts
       StagesController             Stage Challenge between runs: the stages snapshot onto the Stages screens, the play mode
       OnboardingController         first join: lesson drills, timing check, first song, then tips as they become useful
+      PatternSetController         the run's pattern sets on the client: set results, the payoff's flash and cheer,
+                                   which emerged steps play, the tiles of a shape already stood on
       AutoplayController           Studio only: plays the chart (Workspace.Autoplay) and steps onto ability
                                    pickups (Workspace.AutoplayAbilities) through the real input, for playtests
     Input/                         devices; they turn presses and taps into intents
@@ -202,7 +250,9 @@ src/
                                    SoundGroups (the music, effects, dance and menu volumes)
     Dance/                         the dancer: DanceAnimator, the pad's PadDanceMoves, DanceRig (joint posing),
                                    AvatarReactionController (catalog emotes at milestones)
-    Effects/                       VFXController (particles, performance tier watchdog)
+    Effects/                       VFXController (particles, performance tier watchdog), TextParticleEmitter (words that
+                                   pop, rise and fade on a host, from AB Testing Place), GradePop (a pad step's grade in
+                                   two words at most under the dancer's feet)
     World/                         the arena: build (authors Workspace.Arena) and bind (animates it: the street
                                    stage Arena.Street through ArenaStreet, the disco stage and truss through
                                    ArenaStage and ArenaDisco), plus StageLighting and
@@ -220,8 +270,10 @@ docs/OPEN_QUESTIONS_AND_RISKS.md   decisions taken and what is still unanswered
 docs/UI_REQUIREMENTS_CORE_LOOP.md  what must be on screen through the loop, and each screen's states
 docs/UI_STYLE.md                   how the HUD and stage look
 docs/CHANGELOG.md                  what changed and why, newest first
-scripts/                           hygiene check, git hook setup, the chart generators, and push-to-studio.py
-                                   (makes the open place match src/ through `argon exec` when Argon stops syncing)
+scripts/                           hygiene check, git hook setup, the chart generators (chart-audio.py hears a track;
+                                   chart-patterns.py lays its floor charts from the pattern library, music/patterns.py),
+                                   and push-to-studio.py (makes the open place match src/ through `argon exec` when
+                                   Argon stops syncing)
 tools/scripts/                     image helpers for UI art
 ```
 
@@ -278,8 +330,8 @@ ObjectScope; there is no Knit and no Janitor, and don't introduce another framew
 - **Modules reach each other by require.** A Core is a module-level singleton, so requiring it is
   enough, and `DataInit.Get()` hands out the profiles. There are no globals.
 - **Every Shared module lives in a folder**, never loose at the root of `Shared`. Put a new one in
-  the folder it belongs to (`Core`, `Gameplay`, `Floor`, `Music`, `Configurations`, `Avatar`,
-  `Network`, `Utility`, `Catalogs`, `Policies`), or make a new folder when none fits.
+  the folder it belongs to (`Core`, `Gameplay`, `Floor`, `Music`, `Rhythm`, `Configurations`, `Avatar`,
+  `Network`, `Utility`, `Catalogs`, `Policies`, `Analytics`), or make a new folder when none fits.
 - **Shared/Packages** and **Server/Packages** hold third-party code verbatim (`Loader`, `LemonSignal`, `Fusion`,
   Replica, `ProfileStore` 1.0.3, and AB's `ObjectScope`, `LazyFrame`, `collector`, `persistentcollector`); don't
   edit it. Only require paths were changed when they came in, and ObjectScope's `Wire` (its writes go through
@@ -361,36 +413,66 @@ under `src/`.
 
 ### Data
 
-- `PlayerDataService` keeps each profile in a session-locked ProfileStore session (store
+- `Controllers/DataController` keeps each profile in a session-locked ProfileStore session (store
   `DanceDanceStepProfiles`), so two servers never hold the same player's data. A player whose session
   can't start, or whose session another server takes, is kicked with a message rather than playing
   on unsaved. On a player's first session their profile from the old raw store,
   `DanceDanceStepProfilesV1`, replaces the fresh one once (`v1Imported`); a failed read kicks and
   retries on the next join, so the import can never overwrite newer progress.
-- The schema is `DEFAULT_PROFILE` at the top of that file, with `CURRENT_SCHEMA_VERSION`. Add a key
-  by adding it there with a default; `mergeDefaults` backfills it into existing profiles on load.
-  Never rename or remove a saved key without a migration in `migrate`.
-- `:get(player)` returns the live table. Mutate it, then call `:markDirty(player)`. ProfileStore saves
-  every session on its own timer and when the session ends on leave; dirty sessions are also saved
-  every 60 s, and `:save(player)` forces one after a purchase.
-- `Inits/Priority/DataInit` loads a profile as its player joins and releases it as they leave. Read one
-  with `DataInit.Get():get(player)`, and wait for it with `DataInit.ObserveLoaded(fn)` (the profiles
-  already loaded, then each new one), not on the join itself.
-- **Each record has one writer** under `Server/Data`: `Wallet` for coins, `Songs` for unlocks,
-  `Preferences` for the player's own choices. Write through it, never to the key directly, so a rule
-  about a record lives in one place.
-- `:markDirty` fires `Data.OnProfileChanged`, which the profile view, the arena and the leaderstats
-  follow, so a write needs no push of its own. `ProfileView.Sync(player)` pushes at once, for an answer
-  that must not reach the client before the view.
-- **The client never gets the raw profile.** `Core/ProfileView` builds a view of it and
-  `ProfileViewService` replicates that view through Replica, sending only the top-level keys that
-  changed. On the client, `Core/ClientProfile.Observe(fn)` hands a reader the whole view now and after
-  each change (a fresh copy, at most once a frame).
+- The schema is `DataController/Template`: `Default`, `SchemaVersion`, and `Private`, the root keys that
+  are saved but never replicated. Add a key by adding it there with a default; `Migration.Migrate`
+  backfills it into existing profiles on load. Never rename or remove a saved key without a migration.
+- `DataInit.Get():Get(player)` is the player's `ProfileObject`, nil until it loads; wait for it with
+  `DataInit.ObserveLoaded(fn)` (the profiles already loaded, then each new one), not on the join itself.
+  `:GetData(player)` is the saved table, for reading only.
+- **Each record has one writer**: a module under `DataController/Metamethods`, mounted at
+  `object.Methods.<Name>` (`object.Methods.Wallet:Add(50, "DailyGift")`). Write through it, never to the
+  table, so a rule about a record lives in one place. A module writes with the object's own `Set`,
+  `SetValues`, `RemoveValues` and `Update` (a copy changed and written back only if it differs), or
+  `SetPrivate` for a private root. Never change a table read from the profile in place: the write would
+  be saved but not replicated. A module may have `OnStart(object)` (before the profile is announced)
+  and `OnRelease(object)` (as the player leaves, before the final save). `Wallet:Add` and
+  `Wallet:Spend` take a reason from `Shared/Analytics/Economy.Reasons` and an optional detail (the item,
+  code or tier) and fire `Economy.OnCoinsChanged`.
+- Every write saves and replicates in the same call. ProfileStore saves every session on its own timer
+  and when the session ends on leave; profiles written since their last save are also saved every
+  60 s, and `:Save(player, true)` forces one after a purchase.
+- **Analytics reports from one place.** `Core/Analytics` follows `Economy.OnCoinsChanged`, `Run.*` and
+  `Progress.*`, and funnel steps call `Analytics.Funnels`; `AnalyticsSender` is the only caller of
+  `AnalyticsService` and keeps to its rate limits. Declare a funnel step, economy reason or progression event in
+  `Shared/Analytics` first, where Roblox's caps are asserted. Studio sends nothing: set Workspace's
+  `AnalyticsInStudio` to print what a live server would send.
+- A write fires `Data.OnProfileChanged` (once a frame), which the profile view, the arena and the
+  leaderstats follow, so a write needs no push of its own. `ProfileView.Sync(player)` pushes at once, for
+  an answer that must not reach the client before the view.
+- **The client gets two things.** The profile's public half replicates to its owner through the
+  `PlayerData` replica; `Inits/ClientData.WaitForDataAsync()` gives the local `ProfileObject`, read with
+  `:Get(path)`, `:OnSet(path, fn)` (`*` and `**` wildcards), `:Observe(path, fn)` and the reading twins in
+  `object.Methods`. `Core/ProfileView` also builds a view of what is worked out on the server (stages,
+  daily challenges, pass tiers, settings resolved) and `ProfileViewService` replicates it; on the client,
+  `Core/ClientProfile.Observe(fn)` hands a reader the whole view now and after each change.
 - **In Studio, ProfileStore runs on its in-memory mock** so play tests start from a fresh default profile.
   Leaderboards fall back to in-memory boards for the same reason. Test persistence in a real server.
 - Match state is never saved. Score, combo, life, hype, Fever and the step cursor live in the player's
   `RunController` (held by `RunHarness`) and its Run object, and are dropped when the next run starts or
   the player leaves.
+
+### Progression
+
+- The stages are `Shared/Configurations/Stages`; each player's songs, levels and Keepers are the
+  `SongCollection` record. Nothing outside progression writes it: the `Ingestion` rules, the harness
+  (Keepers opened, reveals marked) and the Cmdr commands.
+- A run is tagged as it starts (`ProgressionHarness.TagRun`, kept on the Run object as `Tags`) and ingested
+  as it ends (`RunResults` calls `ProgressionHarness.Ingest`). A rule sees only runs carrying its tag, so a
+  run's tags say all it can change. The outcomes are written to the Run object (`Outcomes`) and fired on
+  `Progress.*`; the client reads both through `Core/ClientProgression` and asks for one thing,
+  `MarkStageRevealed`, once it has shown a stage-up.
+- Add a rule by declaring its tag kind in `RunTags.Kinds`, its outcomes in `Outcomes.Kinds` with their
+  signals in `Server/Network/Signals`, and a module under `ProgressionController/Ingestion` with `Kind`,
+  `Priority`, `Tag(context)` and `Ingest(context, result, tag)`. A rule returns outcomes; it never yields
+  and never fires a signal itself.
+- A run anti-cheat flagged still records its level but can't beat a Keeper (`KeeperFailed`, `Reason`
+  "Flagged").
 
 ### Client
 
@@ -421,7 +503,9 @@ nil until data arrives so the designer's words show first) and `FusionTemplate` 
 by name and binds them to the Values, never knowing where the data comes from). Animations stay in `init`, or
 in a helper beside it once they grow (the song picker's `BeatLoop` and `Title`), and are never bound, so no
 property has two writers; buttons go through `Master/Button.hydrate`. In Studio,
-`ServerStorage.Tools.UIPreview` puts a template in StarterGui to edit it in place (docs/UI_STYLE.md). Only the run HUD's top block (`PadHud`), song bar, highway HUD and note highway still bind their templates the older way, holding nodes on fields and setting them directly; they move to this pattern last.
+`ServerStorage.Tools.UIPreview` puts a template in StarterGui to edit it in place (docs/UI_STYLE.md). No UI is
+built in code, with `Fusion.New` or `UiKit.create`: a piece the code needs more of (a row, a note, a grid tile) is
+cloned from a template authored beside it and hydrated.
 
 The arena is the other way round: it is parts in `Workspace.Arena`,
 authored once from `World/` and edited in Studio, and the `StageBlockoutRenderer` init only binds

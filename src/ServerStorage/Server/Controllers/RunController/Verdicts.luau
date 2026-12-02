@@ -14,7 +14,9 @@ local LifeGauge = require(Shared:WaitForChild("Gameplay"):WaitForChild("LifeGaug
 local CoreRules = require(Shared:WaitForChild("Core"):WaitForChild("CoreRules"))
 local NetworkController = require(Server.Network.NetworkController)
 local RunResults = require(Server.Core.RunResults)
+local RunResult = require(Shared:WaitForChild("Progression"):WaitForChild("RunResult"))
 local Context = require(script.Parent.Context)
+local Sets = require(script.Parent.Sets)
 
 local abilityService = Context.abilityService
 local matchmaker = Context.matchmaker
@@ -60,8 +62,10 @@ local function playtestLine(player: Player, state: any, summary: any): string
 
 	table.sort(flagged)
 
+	local setsCleared, setsTotal, worstPattern = Sets.summary(state)
+
 	return string.format(
-		"[Playtest] %s mode=%s layout=%s song=%s diff=%s rank=%s score=%d acc=%.3f | P=%d G=%d g=%d B=%d M=%d | delta mean=%+.0fms sd=%.0fms n=%d | misses %s | delay=%s | items %d/%d | flagged %s",
+		"[Playtest] %s mode=%s layout=%s song=%s diff=%s rank=%s score=%d acc=%.3f | P=%d G=%d g=%d B=%d M=%d | delta mean=%+.0fms sd=%.0fms n=%d | misses %s | delay=%s | items %d/%d | sets %d/%d, most missed %s | flagged %s",
 		player.Name,
 		tostring(state.coreMode),
 		tostring(state.boardLayout),
@@ -82,8 +86,63 @@ local function playtestLine(player: Player, state: any, summary: any): string
 		(if state.ledger:getDelay() ~= nil then string.format("%.0fms", state.ledger:getDelay() * 1000) else "unmeasured"),
 		state.scoreState.itemsCollected or 0,
 		#state.items,
+		setsCleared,
+		setsTotal,
+		worstPattern or "none",
 		(if #flagged > 0 then table.concat(flagged, " ") else "none")
 	)
+end
+
+-- Completes the run on its natural finish or an early fail (life hit zero), once.
+local function finishIfDone(player: Player, state: any, failed: boolean)
+	if not state.completed and (failed or state.session:isFinished()) then
+		state.completed = true
+		state.failedRun = failed
+
+		if failed then
+			-- Stop the heartbeat from judging any remaining steps.
+			state.session.nextStepIndex = #state.session.map.steps + 1
+		end
+
+		local played = #state.session.map.steps - (state.skippedSteps or 0)
+		local summary = ScoreSummary.fromState(state.scoreState, played, state.session.map.performanceGoal)
+		summary.songId = state.session.map.id
+		summary.songTitle = state.session.map.title
+		summary.themeName = type(state.session.map.visualTheme) == "table" and state.session.map.visualTheme.name or nil
+		summary.cleared = not failed
+		summary.life = state.life
+		summary.itemsTotal = #state.items
+		summary.abilitiesUsed = if state.abilities ~= nil then state.abilities.activations else 0
+		summary.tutorial = state.tutorial
+		summary.drill = state.session.map.drill
+		summary.suspicious = table.clone(state.suspicious)
+		logRunStep(player, state, "finished")
+		Sets.report(player, state)
+
+		if not failed then
+			logRunStep(player, state, "cleared")
+		end
+
+		if RunService:IsStudio() then
+			print(playtestLine(player, state, summary))
+		end
+		local result = RunResult.FromSummary(summary, state.tags)
+
+		state:End(if failed then "Failed" else "Completed", result)
+
+		local rewards, outcomes = RunResults.Apply(player, summary, result)
+
+		state:SetOutcomes(outcomes)
+
+		local multiplayerStatus = matchmaker:buildStatusFor(player)
+
+		NetworkController.SendTo(player, "SongComplete", {
+			summary = summary,
+			rewards = rewards,
+			multiplayerStatus = multiplayerStatus,
+			cleared = not failed,
+		})
+	end
 end
 
 local function finalizeStep(player: Player, state: any, step: any, stepIndex: number, result: any, now: number)
@@ -121,6 +180,7 @@ local function finalizeStep(player: Player, state: any, step: any, stepIndex: nu
 		state.hype = math.clamp(state.hype + FeverSystem.HypeBonusPerHit, 0, CrowdHype.Max)
 	end
 
+	Sets.note(player, state, step, result.grade, now)
 	state.scoreState.feverActivations = state.feverState.activations or 0
 
 	-- Life gauge: drains on Miss/Bad, recovers on good hits (issue 040).
@@ -175,51 +235,17 @@ local function finalizeStep(player: Player, state: any, step: any, stepIndex: nu
 		})
 	end
 
-	-- Complete on natural finish OR an early fail (life hit zero). Guard so the
-	-- song only completes once.
-	if not state.completed and (failed or state.session:isFinished()) then
-		state.completed = true
-		state.failedRun = failed
+	finishIfDone(player, state, failed)
+	state:Sync(now)
+end
 
-		if failed then
-			-- Stop the heartbeat from judging any remaining steps.
-			state.session.nextStepIndex = #state.session.map.steps + 1
-		end
-
-		local summary = ScoreSummary.fromState(state.scoreState, #state.session.map.steps, state.session.map.performanceGoal)
-		summary.songId = state.session.map.id
-		summary.songTitle = state.session.map.title
-		summary.themeName = type(state.session.map.visualTheme) == "table" and state.session.map.visualTheme.name or nil
-		summary.cleared = not failed
-		summary.life = state.life
-		summary.itemsTotal = #state.items
-		summary.abilitiesUsed = if state.abilities ~= nil then state.abilities.activations else 0
-		summary.tutorial = state.tutorial
-		summary.drill = state.session.map.drill
-		summary.suspicious = table.clone(state.suspicious)
-		logRunStep(player, state, "finished")
-
-		if not failed then
-			logRunStep(player, state, "cleared")
-		end
-
-		if RunService:IsStudio() then
-			print(playtestLine(player, state, summary))
-		end
-		local rewards = RunResults.Apply(player, summary)
-		local multiplayerStatus = matchmaker:buildStatusFor(player)
-
-		NetworkController.SendTo(player, "SongComplete", {
-			summary = summary,
-			rewards = rewards,
-			multiplayerStatus = multiplayerStatus,
-			cleared = not failed,
-		})
-	end
-
+-- A skipped last step ends the run as a judged one would.
+local function finishSkipped(player: Player, state: any, now: number)
+	finishIfDone(player, state, false)
 	state:Sync(now)
 end
 
 return {
 	finalizeStep = finalizeStep,
+	finishSkipped = finishSkipped,
 }

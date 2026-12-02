@@ -16,7 +16,7 @@ local StagePassCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("S
 local CosmeticsCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("CosmeticsCatalog"))
 local ShopCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("ShopCatalog"))
 local ScoreSummary = require(Shared:WaitForChild("Core"):WaitForChild("ScoreSummary"))
-local Wallet = require(game:GetService("ServerStorage"):WaitForChild("Server").Data.Wallet)
+local Signals = require(game:GetService("ServerStorage"):WaitForChild("Server").Network.Signals).Server
 
 -- ClaimReward ids for the day's challenges: "daily:" then the challenge id.
 local DAILY_REWARD_PATTERN = "^daily:(.+)$"
@@ -93,28 +93,24 @@ function RewardService:_claimTimeReward(player: Player, profile: any, tier: Time
 
 	local cosmeticId = tier.cosmeticId
 
-	if cosmeticId ~= nil and profile.cosmetics[cosmeticId] ~= true then
-		profile.cosmetics[cosmeticId] = true
-		self.playerDataService:markDirty(player)
-
+	if cosmeticId ~= nil and profile.Methods.Cosmetics:Grant(cosmeticId) then
 		return true, "claimed", {
 			type = "cosmetic",
 			cosmeticId = cosmeticId,
 			reason = TimeRewards.RewardPrefix .. tier.id,
 			itemId = tier.id,
-			softCurrency = profile.softCurrency,
+			softCurrency = profile.Methods.Wallet:Balance(),
 		}
 	end
 
-	Wallet.Add(profile, tier.coins)
-	self.playerDataService:markDirty(player)
+	profile.Methods.Wallet:Add(tier.coins, "PlaytimeGift", tier.id)
 
 	return true, "claimed", {
 		type = "soft_currency",
 		amount = tier.coins,
 		reason = TimeRewards.RewardPrefix .. tier.id,
 		itemId = tier.id,
-		softCurrency = profile.softCurrency,
+		softCurrency = profile.Methods.Wallet:Balance(),
 	}
 end
 
@@ -140,40 +136,10 @@ local function rankToScore(rank: string?): number
 	return 1
 end
 
-local function recordBest(profile: any, songId: string, summary: any)
-	if type(profile.stats.songBests) ~= "table" then
-		profile.stats.songBests = {}
-	end
-
-	local best = profile.stats.songBests[songId] or {}
-	local rank = if type(summary.rank) == "string" then summary.rank else nil
-
-	if ScoreSummary.isBetterRank(rank, best.rank) then
-		best.rank = rank
-	end
-
-	best.score = math.max(tonumber(best.score) or 0, tonumber(summary.score) or 0)
-	best.combo = math.max(tonumber(best.combo) or 0, tonumber(summary.maxCombo) or 0)
-	best.accuracy = math.max(tonumber(best.accuracy) or 0, math.clamp(tonumber(summary.accuracy) or 0, 0, 1))
-	profile.stats.songBests[songId] = best
-end
-
 local function recordChallengeAttempt(profile: any, rank: number, summary: any, beaten: boolean)
 	local rankUp = RankCatalog.Ranks[rank + 1].rankUp
-	local key = tostring(rank)
 	local finished = summary.cleared ~= false and (tonumber(summary.accuracy) or 0) >= RankCatalog.Xp.MinAccuracy
 	local score = if finished then RankCatalog.songScore(summary.accuracy, rankUp.chartId) else 0
-
-	if type(profile.challenge) ~= "table" then
-		profile.challenge = {}
-	end
-
-	local challenge = profile.challenge
-
-	challenge.attempts = if type(challenge.attempts) == "table" then challenge.attempts else {}
-	challenge.best = if type(challenge.best) == "table" then challenge.best else {}
-	challenge.attempts[key] = (tonumber(challenge.attempts[key]) or 0) + 1
-	challenge.best[key] = math.max(tonumber(challenge.best[key]) or 0, score)
 
 	return {
 		name = rankUp.challenger,
@@ -183,7 +149,7 @@ local function recordChallengeAttempt(profile: any, rank: number, summary: any, 
 		beaten = beaten,
 		score = score,
 		target = RankCatalog.targetScore(rankUp),
-		attempts = challenge.attempts[key],
+		attempts = profile.Methods.Progression:RecordChallengeAttempt(rank, score),
 	}
 end
 
@@ -214,48 +180,39 @@ end
 function RewardService:applySongSummary(player: Player, summary: any)
 	-- Yields, so it comes before the profile is read.
 	local friendHere = self:_hasFriendHere(player)
-	local profile = self.playerDataService:get(player)
+	local profile = self.playerDataService:Get(player)
 
 	if profile == nil then
 		return {}
 	end
 
+	local methods = profile.Methods
+	local data = profile.Data
+
 	-- A failed run pays less, and sets no best and no completion.
 	local cleared = summary.cleared ~= false
 	local rewards = {}
 	local songCoins = (if cleared then Economy.Rewards.SongComplete else Economy.Rewards.SongFailed)
-		* (if profile.passes[DOUBLE_COINS_PASS] == true then PERK_MULTIPLIER else 1)
-	Wallet.Add(profile, songCoins)
+		* (if methods.Purchases:OwnsPass(DOUBLE_COINS_PASS) then PERK_MULTIPLIER else 1)
+	methods.Wallet:Add(songCoins, if cleared then "SongComplete" else "SongFailed")
 	table.insert(rewards, {
 		type = "soft_currency",
 		amount = songCoins,
 		reason = if cleared then "song_complete" else "song_failed",
 	})
 
-	profile.stats.bestCombo = math.max(profile.stats.bestCombo, summary.maxCombo or 0)
-	profile.stats.totalPerfects += summary.perfects or 0
-	profile.stats.totalGoods += summary.goods or 0
-	profile.stats.totalMisses += summary.misses or 0
-	if type(profile.stats.completedSongs) ~= "table" then
-		profile.stats.completedSongs = {}
-	end
-
 	local songId = type(summary.songId) == "string" and summary.songId or "unknown"
-	local previousBest = profile.stats.songBests[songId]
+	local previousBest = data.stats.songBests[songId]
 	local previousScore = if previousBest ~= nil then tonumber(previousBest.score) else nil
 	local firstFinish = previousBest == nil or previousBest.finished ~= true
 
-	if cleared then
-		profile.stats.bestScore = math.max(profile.stats.bestScore, summary.score or 0)
-		profile.stats.songsCompleted = (profile.stats.songsCompleted or 0) + 1
-		profile.stats.completedSongs[songId] = (profile.stats.completedSongs[songId] or 0) + 1
-		recordBest(profile, songId, summary)
-	end
+	methods.Stats:RecordRun(songId, summary)
 	summary.newBest = summary.cleared ~= false and previousScore ~= nil and (tonumber(summary.score) or 0) > previousScore
 	summary.previousBest = previousScore
 
+	local stats = data.stats
 	local uniqueSongsCompleted = 0
-	for _, count in profile.stats.completedSongs do
+	for _, count in stats.completedSongs do
 		if (tonumber(count) or 0) > 0 then
 			uniqueSongsCompleted += 1
 		end
@@ -264,9 +221,9 @@ function RewardService:applySongSummary(player: Player, summary: any)
 	local unlocked = Progression.evaluate({
 		perfects = summary.perfects or 0,
 		max_combo = summary.maxCombo or 0,
-		songs_completed = profile.stats.songsCompleted,
-		song_completed = profile.stats.completedSongs[songId] or 0,
-		songProgress = profile.stats.completedSongs,
+		songs_completed = stats.songsCompleted,
+		song_completed = stats.completedSongs[songId] or 0,
+		songProgress = stats.completedSongs,
 		unique_songs_completed = uniqueSongsCompleted,
 		rank_score = rankToScore(summary.rank),
 	})
@@ -274,17 +231,14 @@ function RewardService:applySongSummary(player: Player, summary: any)
 	local unlockedAchievements = {}
 
 	for _, achievementId in unlocked do
-		if not profile.achievements[achievementId] then
-			profile.achievements[achievementId] = true
-
+		if methods.Achievements:Unlock(achievementId) then
 			local achievement = findAchievement(achievementId)
 
 			if achievement ~= nil then
 				if achievement.reward == "soft_currency" then
-					Wallet.Add(profile, achievement.rewardAmount or 0)
+					methods.Wallet:Add(achievement.rewardAmount or 0, "Achievement", achievementId)
 				elseif type(achievement.reward) == "string" and string.sub(achievement.reward, 1, 9) == "cosmetic:" then
-					local cosmeticId = string.sub(achievement.reward, 10)
-					profile.cosmetics[cosmeticId] = true
+					methods.Cosmetics:Grant(string.sub(achievement.reward, 10))
 				end
 
 				table.insert(rewards, {
@@ -296,31 +250,32 @@ function RewardService:applySongSummary(player: Player, summary: any)
 					name = achievement.displayName,
 					detail = if achievement.reward == "soft_currency" then ("+%d"):format(achievement.rewardAmount or 0) else "NEW ITEM",
 				})
+				Signals:Fire("Progress.OnAchievementUnlocked", player, achievementId)
 			end
 		end
 	end
 
 	local today = DailyChallenges.dayKey(os.time())
-	local xpBefore = profile.xp or 0
-	local rankBefore = RankCatalog.clampRank(profile.rank)
+	local xpBefore = methods.Progression:Xp()
+	local rankBefore = RankCatalog.clampRank(data.rank)
 	local xpGained, xpParts = RankCatalog.xpForRun(summary, {
 		firstFinish = firstFinish,
 		friendHere = friendHere,
-		firstToday = profile.lastXpBonusDay ~= today,
+		firstToday = data.lastXpBonusDay ~= today,
 		rank = rankBefore,
 	})
 
-	if profile.passes[DOUBLE_XP_PASS] == true then
+	if methods.Purchases:OwnsPass(DOUBLE_XP_PASS) then
 		xpGained *= PERK_MULTIPLIER
 	end
 
 	if xpGained > 0 then
-		profile.lastXpBonusDay = today
-		self:_extendStreak(profile, today)
-		profile.stats.songBests[songId].finished = true
+		methods.Progression:MarkXpBonusDay(today)
+		methods.Daily:ExtendStreak(today)
+		methods.Stats:MarkFinished(songId)
 	end
 
-	profile.xp = xpBefore + xpGained
+	methods.Progression:AddXp(xpGained)
 	table.insert(rewards, {
 		type = "xp",
 		amount = xpGained,
@@ -329,11 +284,14 @@ function RewardService:applySongSummary(player: Player, summary: any)
 
 	-- Pass points follow XP: a run that earned none (failed, under 30%) earns no points either.
 	if xpGained > 0 then
-		local pass = StagePassCatalog.normalize(profile.stagePass)
+		local tierBefore = StagePassCatalog.tierFor(methods.StagePass:Current().points)
+		local points = methods.StagePass:AddPoints(StagePassCatalog.PointsPerSong)
 
-		pass.points += StagePassCatalog.PointsPerSong
-		profile.stagePass = pass
 		table.insert(rewards, { type = "pass_points", amount = StagePassCatalog.PointsPerSong, reason = "song_complete" })
+
+		for tier = tierBefore + 1, StagePassCatalog.tierFor(points) do
+			Signals:Fire("Progress.OnPassTierReached", player, tier)
+		end
 	end
 
 	local rankedUp = summary.flagged ~= true and RankCatalog.passesRankUp(rankBefore, xpBefore, summary)
@@ -341,8 +299,8 @@ function RewardService:applySongSummary(player: Player, summary: any)
 	if rankedUp then
 		local rank = RankCatalog.Ranks[rankBefore + 1]
 
-		profile.rank = rankBefore + 1
-		Wallet.Add(profile, Economy.Rewards.RankUp)
+		methods.Progression:SetRank(rankBefore + 1)
+		methods.Wallet:Add(Economy.Rewards.RankUp, "RankUp", rank.name)
 		table.insert(rewards, {
 			type = "soft_currency",
 			amount = Economy.Rewards.RankUp,
@@ -354,12 +312,13 @@ function RewardService:applySongSummary(player: Player, summary: any)
 
 	if summary.flagged ~= true and RankCatalog.isChallengeAttempt(rankBefore, xpBefore, songId) then
 		summary.challenge = recordChallengeAttempt(profile, rankBefore, summary, rankedUp)
+		Signals:Fire("Progress.OnChallengeTried", player, rankBefore, rankedUp, summary.rank)
 	end
 
-	local rankAfter = RankCatalog.progress(profile.xp, profile.rank)
+	local rankAfter = RankCatalog.progress(data.xp, data.rank)
 	local perfects, nextGrade = ScoreSummary.perfectsToNextGrade(summary)
 
-	summary.stages = RankCatalog.stages(profile, today)
+	summary.stages = RankCatalog.stages(data, today)
 
 	summary.xpGained = xpGained
 	summary.xpParts = xpParts
@@ -380,14 +339,14 @@ function RewardService:applySongSummary(player: Player, summary: any)
 	self:_turnDaily(player, profile, dayKey)
 
 	for _, challenge in todays do
-		finishedBefore[challenge.id] = DailyChallenges.isComplete(challenge, profile.daily.progress)
+		finishedBefore[challenge.id] = DailyChallenges.isComplete(challenge, data.daily.progress)
 	end
 
-	DailyChallenges.advance(profile.daily.progress, summary)
+	methods.Daily:Advance(summary)
 
 	local completedDaily = {}
 	for _, challenge in todays do
-		if not finishedBefore[challenge.id] and DailyChallenges.isComplete(challenge, profile.daily.progress) then
+		if not finishedBefore[challenge.id] and DailyChallenges.isComplete(challenge, data.daily.progress) then
 			table.insert(completedDaily, { name = challenge.name, reward = challenge.reward })
 		end
 	end
@@ -405,15 +364,13 @@ function RewardService:applySongSummary(player: Player, summary: any)
 
 	summary.coinsGained = coinsGained
 
-	self.playerDataService:markDirty(player)
-
 	return rewards
 end
 
 -- Starts a fresh day of challenges. Anything finished yesterday and never claimed is paid
 -- here, so a player who forgot the Quests window loses nothing.
-function RewardService:_turnDaily(player: Player, profile: any, dayKey: number)
-	local daily = profile.daily
+function RewardService:_turnDaily(_player: Player, profile: any, dayKey: number)
+	local daily = profile.Methods.Daily:Get()
 
 	if type(daily) == "table" and daily.key == dayKey then
 		return
@@ -424,13 +381,12 @@ function RewardService:_turnDaily(player: Player, profile: any, dayKey: number)
 
 		for _, challenge in DailyChallenges.rollDaily(daily.key) do
 			if DailyChallenges.isComplete(challenge, daily.progress) and rewarded[challenge.id] ~= true then
-				Wallet.Add(profile, challenge.reward)
+				profile.Methods.Wallet:Add(challenge.reward, "DailyChallengeCatchUp", challenge.id)
 			end
 		end
 	end
 
-	profile.daily = { key = dayKey, progress = DailyChallenges.emptyProgress(), rewarded = {} }
-	self.playerDataService:markDirty(player)
+	profile.Methods.Daily:Reset(dayKey)
 end
 
 -- Pays one of today's challenges once its target is reached. The server checks the
@@ -440,26 +396,28 @@ function RewardService:_claimDaily(player: Player, profile: any, challengeId: st
 
 	self:_turnDaily(player, profile, dayKey)
 
+	local daily = profile.Methods.Daily:Get()
+
 	for _, challenge in DailyChallenges.rollDaily(dayKey) do
 		if challenge.id ~= challengeId then
 			continue
 		end
 
-		if not DailyChallenges.isComplete(challenge, profile.daily.progress) then
+		if not DailyChallenges.isComplete(challenge, daily.progress) then
 			return false, "not_complete", nil
-		elseif profile.daily.rewarded[challenge.id] == true then
+		elseif daily.rewarded[challenge.id] == true then
 			return false, "already_claimed", nil
 		end
 
-		profile.daily.rewarded[challenge.id] = true
-		Wallet.Add(profile, challenge.reward)
-		self.playerDataService:markDirty(player)
+		profile.Methods.Daily:MarkRewarded(challenge.id)
+		profile.Methods.Wallet:Add(challenge.reward, "DailyChallenge", challenge.id)
+		Signals:Fire("Progress.OnDailyClaimed", player, challenge.id)
 
 		return true, "claimed", {
 			type = "soft_currency",
 			amount = challenge.reward,
 			reason = "daily:" .. challenge.id,
-			softCurrency = profile.softCurrency,
+			softCurrency = profile.Methods.Wallet:Balance(),
 		}
 	end
 
@@ -467,7 +425,7 @@ function RewardService:_claimDaily(player: Player, profile: any, challengeId: st
 end
 
 function RewardService:claimReward(player: Player, rewardId: string, now: number?)
-	local profile = self.playerDataService:get(player)
+	local profile = self.playerDataService:Get(player)
 
 	if profile == nil then
 		return false, "profile_not_loaded", nil
@@ -500,14 +458,6 @@ function RewardService:claimReward(player: Player, rewardId: string, now: number
 		return false, "unknown_reward", nil
 	end
 
-	if type(profile.claimedRewards) ~= "table" then
-		profile.claimedRewards = {}
-	end
-
-	if type(profile.rewardCooldowns) ~= "table" then
-		profile.rewardCooldowns = {}
-	end
-
 	local isGroupReward = socialAction ~= nil and socialAction.id == GROUP_ACTION_ID
 
 	if isGroupReward and SocialRewards.GroupId ~= nil and not inGroup(player) then
@@ -516,9 +466,10 @@ function RewardService:claimReward(player: Player, rewardId: string, now: number
 
 	local actualRewardId = if item ~= nil then item.rewardId or item.id else "social:" .. socialAction.id
 	local currentTime = now or os.time()
+	local claims = profile.Methods.Claims
 
 	if item ~= nil and item.repeatable == true then
-		local nextAllowed = tonumber(profile.rewardCooldowns[actualRewardId]) or 0
+		local nextAllowed = claims:CooldownUntil(actualRewardId)
 
 		if currentTime < nextAllowed then
 			return false, "cooldown_active", {
@@ -526,11 +477,11 @@ function RewardService:claimReward(player: Player, rewardId: string, now: number
 			}
 		end
 
-		profile.rewardCooldowns[actualRewardId] = currentTime + (tonumber(item.cooldownSeconds) or 0)
-	elseif profile.claimedRewards[actualRewardId] == true then
+		claims:SetCooldown(actualRewardId, currentTime + (tonumber(item.cooldownSeconds) or 0))
+	elseif claims:IsClaimed(actualRewardId) then
 		return false, "already_claimed", nil
 	else
-		profile.claimedRewards[actualRewardId] = true
+		claims:MarkClaimed(actualRewardId)
 	end
 
 	local amount = if item ~= nil
@@ -542,52 +493,48 @@ function RewardService:claimReward(player: Player, rewardId: string, now: number
 	end
 
 	if isGroupReward then
-		profile.cosmetics[SocialRewards.GroupCosmeticId] = true
+		profile.Methods.Cosmetics:Grant(SocialRewards.GroupCosmeticId)
 	end
 
-	Wallet.Add(profile, amount)
-	self.playerDataService:markDirty(player)
+	local reason = if item == nil then "SocialReward" elseif item.repeatable == true then "DailyGift" else "EasterEgg"
+
+	profile.Methods.Wallet:Add(amount, reason, if item ~= nil then item.id else socialAction.id)
 
 	return true, "claimed", {
 		type = "soft_currency",
 		amount = amount,
 		reason = actualRewardId,
 		itemId = if item ~= nil then item.id else socialAction.id,
-		softCurrency = profile.softCurrency,
+		softCurrency = profile.Methods.Wallet:Balance(),
 	}
 end
 
 function RewardService:stagePassSnapshot(player: Player): { [string]: any }?
-	local profile = self.playerDataService:get(player)
+	local profile = self.playerDataService:Get(player)
 
 	if profile == nil then
 		return nil
 	end
 
-	profile.stagePass = StagePassCatalog.normalize(profile.stagePass)
-
 	local studioPoints = Workspace:GetAttribute(STUDIO_PASS_POINTS_ATTRIBUTE)
 
 	if RunService:IsStudio() and type(studioPoints) == "number" then
-		profile.stagePass.points = math.max(profile.stagePass.points, studioPoints)
+		profile.Methods.StagePass:RaisePoints(studioPoints)
 	end
 
-	return StagePassCatalog.snapshot(profile.stagePass, os.time())
+	return StagePassCatalog.snapshot(profile.Methods.StagePass:Current(), os.time())
 end
 
 -- Hands over one tier's free or pass reward. The server checks the tier is reached, the
 -- pass is owned for the pass row, and the reward was not taken before.
 function RewardService:claimPassTier(player: Player, tier: number, row: string)
-	local profile = self.playerDataService:get(player)
+	local profile = self.playerDataService:Get(player)
 
 	if profile == nil then
 		return false, "profile_not_loaded", nil
 	end
 
-	local pass = StagePassCatalog.normalize(profile.stagePass)
-	profile.stagePass = pass
-
-	local problem = StagePassCatalog.claimProblem(pass, tier, row)
+	local problem = StagePassCatalog.claimProblem(profile.Methods.StagePass:Current(), tier, row)
 
 	if problem ~= nil then
 		return false, problem, nil
@@ -596,29 +543,17 @@ function RewardService:claimPassTier(player: Player, tier: number, row: string)
 	local reward = StagePassCatalog.Tiers[tier][row]
 
 	if reward.kind == "coins" then
-		Wallet.Add(profile, (reward.amount or 0))
+		profile.Methods.Wallet:Add(reward.amount or 0, "StagePass", ("Tier %d"):format(tier))
 	elseif reward.kind == "cosmetic" and reward.cosmeticId ~= nil and CosmeticsCatalog.getItem(reward.cosmeticId) ~= nil then
-		profile.cosmetics[reward.cosmeticId] = true
+		profile.Methods.Cosmetics:Grant(reward.cosmeticId)
 	else
 		return false, "unknown_reward", nil
 	end
 
-	local claimed = if row == "free" then pass.claimedFree else pass.claimedPass
-	claimed[tostring(tier)] = true
-	self.playerDataService:markDirty(player)
+	profile.Methods.StagePass:MarkClaimed(tier, row)
+	Signals:Fire("Progress.OnPassClaimed", player, tier, row)
 
 	return true, nil, reward
-end
-
-function RewardService:_extendStreak(profile: any, today: number)
-	local streak = if type(profile.streak) == "table" then profile.streak else { lastDay = -1, days = 0 }
-
-	if streak.lastDay ~= today then
-		streak.days = if streak.lastDay == today - 1 then streak.days + 1 else 1
-		streak.lastDay = today
-	end
-
-	profile.streak = streak
 end
 
 -- Days in a row with a finished song; still alive until the end of the day after the last one.
@@ -634,75 +569,56 @@ function RewardService:streakDays(profile: any): number
 end
 
 function RewardService:unlockStagePass(player: Player)
-	local profile = self.playerDataService:get(player)
+	local profile = self.playerDataService:Get(player)
 
-	if profile == nil then
-		return
+	if profile ~= nil then
+		profile.Methods.StagePass:Unlock()
 	end
-
-	profile.stagePass = StagePassCatalog.normalize(profile.stagePass)
-	profile.stagePass.passOwned = true
-	self.playerDataService:markDirty(player)
-end
-
-local function currentSetRoad(profile: any): { season: string, step: number, freeClaimed: boolean }
-	local road = profile.setRoad
-
-	if type(road) ~= "table" or road.season ~= ShopCatalog.SetRoad.season then
-		road = { season = ShopCatalog.SetRoad.season, step = 0, freeClaimed = false }
-		profile.setRoad = road
-	end
-
-	return road
 end
 
 -- Hands over one Set Road step. A paid step is always granted, even out of order, because
 -- the player has already paid; a look they own pays coins instead.
 function RewardService:grantSetRoadStep(player: Player, step: number)
-	local profile = self.playerDataService:get(player)
+	local profile = self.playerDataService:Get(player)
 	local entry = ShopCatalog.SetRoad.steps[step]
 
 	if profile == nil or entry == nil then
 		return nil
 	end
 
-	local road = currentSetRoad(profile)
 	local reward
 
-	if profile.cosmetics[entry.cosmeticId] == true then
-		Wallet.Add(profile, ShopCatalog.SetRoad.ownedRefund)
+	if profile.Methods.Cosmetics:Owns(entry.cosmeticId) then
+		profile.Methods.Wallet:Add(ShopCatalog.SetRoad.ownedRefund, "SetRoadRefund", entry.cosmeticId)
 		reward = { type = "soft_currency", amount = ShopCatalog.SetRoad.ownedRefund, reason = "set_road_owned" }
 	else
-		profile.cosmetics[entry.cosmeticId] = true
+		profile.Methods.Cosmetics:Grant(entry.cosmeticId)
 		reward = { type = "cosmetic", cosmeticId = entry.cosmeticId, reason = "set_road" }
 	end
 
-	road.step = math.max(road.step, step)
-	self.playerDataService:markDirty(player)
+	profile.Methods.SetRoad:Advance(step)
 
 	return reward
 end
 
 function RewardService:_claimFreeSetRoadStep(player: Player, profile: any)
-	local road = currentSetRoad(profile)
-
-	if road.freeClaimed == true then
+	if profile.Methods.SetRoad:Current().freeClaimed == true then
 		return false, "already_claimed", nil
 	end
 
-	road.freeClaimed = true
+	profile.Methods.SetRoad:MarkFreeClaimed()
 
 	return true, "claimed", self:grantSetRoadStep(player, 1)
 end
 
 function RewardService:setRoadSnapshot(player: Player): { [string]: any }?
-	local profile = self.playerDataService:get(player)
+	local profile = self.playerDataService:Get(player)
 
 	if profile == nil then
 		return nil
 	end
 
-	local road = currentSetRoad(profile)
+	local road = profile.Methods.SetRoad:Current()
 
 	return { season = ShopCatalog.SetRoad.season, step = road.step, freeClaimed = road.freeClaimed == true }
 end
