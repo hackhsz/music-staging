@@ -25,18 +25,10 @@ SongCollection.UnlockRules = {
 	SoftCurrencyUnlock = true,
 	AchievementUnlock = true,
 	HardCurrencyUnlock = false,
-	Songs = {
-		["first-playable-001"] = {
-			type = "soft_currency",
-			price = 150,
-			requirementText = "UNLOCK 150 BEAT COINS",
-		},
-		["neon-idol-rush"] = {
-			type = "achievement",
-			achievementId = "rank-b-practice",
-			requirementText = "EARN RANK B ON ANY TRACK",
-		},
-	},
+	-- Per song id: { type = "soft_currency", price, requirementText } or
+	-- { type = "achievement", achievementId, requirementText }. A song listed here shows in the
+	-- shop's Track Unlocks.
+	Songs = {},
 }
 
 function SongCollection.getFeaturedDrop(songId: string)
