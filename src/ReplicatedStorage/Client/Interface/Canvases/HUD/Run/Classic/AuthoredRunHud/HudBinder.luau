@@ -148,18 +148,6 @@ function HudBinder.get(self: HudBinder, role: string): Instance?
 	return if bucket ~= nil then bucket[1] else nil
 end
 
-function HudBinder.setText(self: HudBinder, role: string, text: string)
-	local bucket: { Instance } = self.elements[role] or {}
-
-	for _, inst in bucket do
-		if inst:IsA("TextLabel") then
-			inst.Text = text
-		elseif inst:IsA("TextButton") then
-			inst.Text = text
-		end
-	end
-end
-
 -- Bars are driven by width so the authored art keeps its own anchoring.
 function HudBinder.setFill(self: HudBinder, role: string, fraction: number)
 	local clamped = math.clamp(fraction, 0, 1)
@@ -170,29 +158,6 @@ function HudBinder.setFill(self: HudBinder, role: string, fraction: number)
 			inst.Size = UDim2.new(clamped, 0, inst.Size.Y.Scale, inst.Size.Y.Offset)
 		end
 	end
-end
-
-function HudBinder.setVisible(self: HudBinder, role: string, visible: boolean)
-	local bucket: { Instance } = self.elements[role] or {}
-
-	for _, inst in bucket do
-		if inst:IsA("GuiObject") then
-			inst.Visible = visible
-		end
-	end
-end
-
-function HudBinder.onActivated(self: HudBinder, role: string, callback: () -> ()): { RBXScriptConnection }
-	local connections = {}
-	local bucket: { Instance } = self.elements[role] or {}
-
-	for _, inst in bucket do
-		if inst:IsA("TextButton") or inst:IsA("ImageButton") then
-			table.insert(connections, inst.Activated:Connect(callback))
-		end
-	end
-
-	return connections
 end
 
 return HudBinder

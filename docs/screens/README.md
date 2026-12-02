@@ -19,8 +19,8 @@ A TLDR per screen: what it is, where it is authored, the names the code needs, i
 | Community | [rewards.md](rewards.md) | `Windows.Community` | done |
 | Settings | [settings.md](settings.md) | `Windows.Settings`; `Designer.MainFrames.Pause.Settings` (GameHud) | partial |
 | Song select | [song-select.md](song-select.md) | `Designer.MainFrames.SongSelect.Songs` (Songs) | partial |
-| Run HUD (pad) | [run-hud.md](run-hud.md) | `Designer.HUD.Run.Pad.Desktop`, `PhoneLandscape` (PadHud); `Designer.HUD.Run.Classic.HUD` (Derail); SongBar built | partial |
-| Note highway | [note-highway.md](note-highway.md) | built | done |
+| Run HUD (pad) | [run-hud.md](run-hud.md) | `Designer.HUD.Run.Pad.Desktop`, `PhoneLandscape` (PadHud); `Designer.HUD.Run.Pad.SongBar`, `StepPad` (Built); `Designer.HUD.Run.Classic.HUD` (Derail) | partial |
+| Note highway | [note-highway.md](note-highway.md) | `Designer.HUD.Run.Highway.HighwayLayer` (Derail) | done |
 | Event banner | [event-banner.md](event-banner.md) | `Designer.HUD.Run.Overlay.EventBanner` (GameHud) | done |
 | Pause | [pause.md](pause.md) | `Designer.MainFrames.Pause.Pause`, `Designer.HUD.Run.Overlay.PauseButton` (GameHud) | partial |
 | Results | [results.md](results.md) | `Designer.GameInteractions.Results.Result` (Derail) | partial |

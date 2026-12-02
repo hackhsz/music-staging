@@ -32,30 +32,9 @@ export type View = { frame: GuiObject, slots: { Slot } }
 
 local FusionTemplate = {}
 
--- The Icon is a placeholder, so without an authored Glyph one is drawn over it.
-local function makeGlyph(scope: Scope, frame: GuiObject, icon: ImageLabel?): TextLabel
-	local glyph = UiKit.label(icon or frame, "Glyph", "", Colors.White, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(if icon ~= nil then 1.3 else 0.5, if icon ~= nil then 1 else 0.4),
-		ZIndex = frame.ZIndex + 3,
-	})
-
-	UiKit.create("UIStroke", {
-		Thickness = 2,
-		StrokeSizingMode = Enum.StrokeSizingMode.FixedSize,
-		BorderStrokePosition = Enum.BorderStrokePosition.Outer,
-		ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
-		LineJoinMode = Enum.LineJoinMode.Round,
-		BorderOffset = UDim.new(0, 0),
-		Color = Colors.Deep,
-		Transparency = 0,
-		ZIndex = 1,
-		Enabled = true,
-	}, glyph)
-	table.insert(scope, glyph)
-
-	return glyph
+-- The ability's mark: a Glyph in the slot's Icon, or in the slot itself.
+local function glyphOf(slot: Instance): TextLabel?
+	return child(child(slot, "Icon", "ImageLabel") or slot, "Glyph", "TextLabel")
 end
 
 local function timerOf(card: Card): (string, Color3)
@@ -74,8 +53,7 @@ end
 -- doing from the state: charging with a bar, counting down, running, or waiting on the floor.
 local function bindSlot(scope: Scope, frame: GuiObject, index: number, values: Values.Values): Slot
 	local icon = child(frame, "Icon", "ImageLabel")
-	-- An authored Glyph keeps its own font and outline.
-	local glyph: TextLabel = child(icon or frame, "Glyph", "TextLabel") or makeGlyph(scope, frame, icon)
+	local glyph = glyphOf(frame) :: TextLabel
 	local charge = child(frame, "Charge", "GuiObject")
 	local fill = if charge ~= nil then child(charge, "Fill", "GuiObject") else nil
 	local timer = child(frame, "Timer", "TextLabel")
@@ -146,16 +124,17 @@ local function bindSlot(scope: Scope, frame: GuiObject, index: number, values: V
 	}
 end
 
--- One layout's Abilities frame of Slot1-4 (Icon, Badge, Title, Timer, an optional Charge with a
--- Fill), shown while the bar is up on that layout. A frame missing a slot is not drawn at all.
+-- One layout's Abilities frame of Slot1-4 (Icon with its Glyph, Badge, Title, Timer, an optional
+-- Charge with a Fill), shown while the bar is up on that layout. A frame missing a slot or a
+-- slot's Glyph is not drawn at all.
 function FusionTemplate.View(scope: Scope, name: string, frame: GuiObject, values: Values.Values): View?
 	local frames: { GuiObject } = {}
 
 	for index = 1, AbilityCatalog.Slots do
 		local slot = frame:FindFirstChild("Slot" .. index)
 
-		if slot == nil or not slot:IsA("GuiObject") then
-			local missing = ("%s has no Slot%d"):format(frame:GetFullName(), index)
+		if slot == nil or not slot:IsA("GuiObject") or glyphOf(slot) == nil then
+			local missing = ("%s has no Slot%d with a Glyph"):format(frame:GetFullName(), index)
 
 			warn("[DanceDanceStep] " .. missing .. "; its ability bar will not draw")
 			return nil

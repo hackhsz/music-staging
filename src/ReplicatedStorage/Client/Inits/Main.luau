@@ -16,6 +16,7 @@ local HubBoards = require(Client:WaitForChild("World"):WaitForChild("HubBoards")
 local StallBoards = require(Client:WaitForChild("World"):WaitForChild("StallBoards"))
 local DanceAnimator = require(Client:WaitForChild("Dance"):WaitForChild("DanceAnimator"))
 local SFXController = require(Client:WaitForChild("Audio"):WaitForChild("SFXController"))
+local GradePop = require(Client:WaitForChild("Effects"):WaitForChild("GradePop"))
 local VFXController = require(Client:WaitForChild("Effects"):WaitForChild("VFXController"))
 local Interface = require(Client:WaitForChild("Interface"))
 local NoteHighway = require(Client.Interface.Canvases.HUD.Run.Highway.NoteHighway)
@@ -67,6 +68,7 @@ function Main.Start()
 	local boardView = BoardView.new()
 	local audio = AudioController.new()
 	local vfx = VFXController.new()
+	local gradePop = GradePop.new()
 	local sfx = SFXController.new()
 	UiSound.setPlayer(function(name: string)
 		sfx:play(name)
@@ -207,6 +209,7 @@ function Main.Start()
 		stepMover = stepMover,
 		audio = audio,
 		vfx = vfx,
+		gradePop = gradePop,
 		sfx = sfx,
 		avatar = avatar,
 		calibration = calibration,

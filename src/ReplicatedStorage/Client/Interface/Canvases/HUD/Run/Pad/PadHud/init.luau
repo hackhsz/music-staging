@@ -4,20 +4,25 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = ReplicatedStorage:WaitForChild("Client")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local GradeLine = require(script.Parent.GradeLine)
-local HudFx = require(script.Parent.HudFx)
-local HudWave = require(script.Parent.HudWave)
-local NeonPanel = require(script.Parent.NeonPanel)
+local Fusion = require(Shared.Packages.Fusion)
+local Signal = require(Shared.Utility.Signal)
+local Stepper = require(Shared.Utility.Stepper)
+local TickClock = require(Shared.Utility.TickClock)
+local FusionTemplate = require(script.FusionTemplate)
+local GradeLine = require(script.GradeLine)
+local HudFx = require(script.HudFx)
+local HudWave = require(script.HudWave)
+local Values = require(script.Values)
 local TextStyles = require(Client.Interface.Utils.TextStyles)
 local TweenSlots = require(Client.Interface.Utils.TweenSlots)
 local UiKit = require(Client.Interface.Utils.UiKit)
 local Device = require(Client.Interface.Utils.Device)
-local Stepper = require(Shared.Utility.Stepper)
 
 local Colors = UiKit.Colors
 local since = HudFx.since
 local setFade = HudFx.setFade
 local showFrame = HudFx.showFrame
+local peek = Fusion.peek
 
 export type TextStyle = TextStyles.TextStyle
 export type Styles = {
@@ -28,37 +33,12 @@ export type Styles = {
 }
 -- "Desktop" or "PhoneLandscape": the authored frames.
 export type LayoutName = string
--- The thin time and versus lines along the top edge, which SongBar drives.
-export type Lines = {
-	time: GuiObject,
-	timeStroke: UIStroke?,
-	timeFill: GuiObject,
-	timeGradient: UIGradient?,
-	timeRest: ColorSequence?,
-	head: GuiObject,
-	headScale: UIScale,
-	elapsed: TextLabel?,
-	total: TextLabel?,
-	versus: GuiObject,
-	rivalFill: GuiObject,
-	ownIcon: GuiObject,
-	ownFace: ImageLabel,
-	ownInitial: TextLabel,
-	ownScale: UIScale,
-	rivalIcon: GuiObject,
-	rivalFace: ImageLabel,
-	rivalInitial: TextLabel,
-	rivalScale: UIScale,
-}
+export type Lines = FusionTemplate.Lines
 
 -- The block's music motion is drawn at 30 Hz: a bop read at frame rate costs twice the
 -- layout at 60 fps and eight times at 240, and nobody sees the difference.
 local GROOVE_INTERVAL = 1 / 30
 local SHOWN_ATTRIBUTES = { "BlockShown", "KeysShown" }
-local POP_NAME = "Pop"
-local BOP_NAME = "Bop"
-local BEAT_NAME = "Beat"
-local GLOW_NAMES = { "Fever", "Danger", "Break" }
 
 -- The combo beats on the heartbeat, harder as it climbs and hardest in Fever.
 local HEART_BUMP = 0.07
@@ -159,70 +139,21 @@ local STROKE_MAX = 6
 -- this far past Roblox's own buttons.
 local TOPBAR_GAP = 8
 
-type View = {
-	name: LayoutName,
-	frame: GuiObject,
-	lines: Lines,
-	songCard: GuiObject,
-	songHome: UDim2,
-	songBeat: UIScale,
-	title: TextLabel,
-	pill: GuiObject,
-	pillText: TextLabel,
-	scorePanel: GuiObject,
-	scoreBeat: UIScale,
-	scoreValue: TextLabel,
-	lifePanel: GuiObject,
-	lifeBeat: UIScale,
-	lifeFill: GuiObject,
-	lifeGhost: GuiObject?,
-	lifeShine: UIGradient?,
-	pause: GuiButton,
-	pauseBeat: UIScale,
-	neons: { NeonPanel.NeonPanel },
-	waves: { HudWave.Wave },
-	combo: GuiObject,
-	comboBeat: UIScale,
-	body: GuiObject,
-	bodyScale: UIScale,
-	number: TextLabel,
-	numberShine: UIGradient?,
-	burst: GuiObject?,
-	burstBeat: UIScale?,
-	burstColor: Color3,
-	row: GuiObject,
-	rowScale: UIScale,
-	rowShine: { UIGradient },
-	label: TextLabel,
-	multiplier: TextLabel,
-	shield: TextLabel,
-	line: GuiObject,
-	lineScale: UIScale,
-	gradeLine: GradeLine.GradeLine,
-	ring: HudFx.Effect?,
-	sparkle: HudFx.Effect?,
-	shatter: HudFx.Effect?,
-	hitBurst: HudFx.Effect?,
-	glows: { [string]: HudFx.Fade },
-	edges: GuiObject?,
-}
-
+type Scope = Fusion.Scope<typeof(Fusion)>
+type View = FusionTemplate.View
 type ScaleField = "bodyScale" | "rowScale" | "lineScale"
 
 type Fields = {
+	scope: Scope,
+	values: Values.Values,
 	gui: ScreenGui,
 	views: { View },
 	active: View,
 	styles: Styles,
 	tweens: TweenSlots.TweenSlots,
 	viewport: Vector2?,
-	blockShown: boolean,
-	lifeShown: boolean,
-	lineShown: boolean,
-	comboShown: boolean,
 	milestoneShowing: boolean,
 	combo: number,
-	multiplierValue: number,
 	tier: number,
 	comboToken: number,
 	lineToken: number,
@@ -240,13 +171,13 @@ type Fields = {
 	sparkleSize: number,
 	breakAt: number,
 	scoreAt: number,
-	scoreText: string,
 	life: number,
 	lifeLow: boolean,
 	lifeHitAt: number,
+	Paused: Signal.Signal<>,
 }
 
--- Drives the pad's top block, authored in StarterGui.PadHud with one frame per
+-- Drives the pad's top block, authored in the PadHud layer with one frame per
 -- layout. Every call updates them all, so switching layout is only a matter
 -- of which frame is visible.
 local PadHud = {}
@@ -289,164 +220,6 @@ function PadHud.setShown(gui: ScreenGui, part: string, shown: boolean)
 	end
 
 	gui.Enabled = any
-end
-
--- A top-level element may sit in a designer's group, so it is found anywhere
--- in the layout; its parts are found under it by path.
-local function find(root: Instance, path: string, missing: { string }): any
-	local names = string.split(path, ".")
-	local node: Instance? = root:FindFirstChild(names[1], true)
-
-	for index = 2, #names do
-		node = if node ~= nil then node:FindFirstChild(names[index]) else nil
-	end
-
-	if node == nil then
-		table.insert(missing, path)
-	end
-
-	return node
-end
-
-local function bindLines(frame: GuiObject, missing: { string }): Lines?
-	local time = find(frame, "TimeLine", missing)
-	local head = find(frame, "TimeLine.Head", missing)
-	local fill = find(frame, "TimeLine.Fill", missing)
-	local gradient = if fill ~= nil then fill:FindFirstChildOfClass("UIGradient") else nil
-	local own = find(frame, "VersusLine.You", missing)
-	local rival = find(frame, "VersusLine.Rival", missing)
-	local lines = {
-		time = time,
-		timeStroke = if time ~= nil then time:FindFirstChildOfClass("UIStroke") else nil,
-		timeFill = fill,
-		timeGradient = gradient,
-		timeRest = if gradient ~= nil then gradient.Color else nil,
-		head = head,
-		headScale = if head ~= nil then UiKit.scaleOf(head, BOP_NAME) else nil,
-		elapsed = if time ~= nil then time:FindFirstChild("Elapsed") else nil,
-		total = if time ~= nil then time:FindFirstChild("Total") else nil,
-		versus = find(frame, "VersusLine", missing),
-		rivalFill = find(frame, "VersusLine.RivalFill", missing),
-		ownIcon = own,
-		ownFace = find(frame, "VersusLine.You.Face", missing),
-		ownInitial = find(frame, "VersusLine.You.Initial", missing),
-		ownScale = if own ~= nil then UiKit.scaleOf(own, BOP_NAME) else nil,
-		rivalIcon = rival,
-		rivalFace = find(frame, "VersusLine.Rival.Face", missing),
-		rivalInitial = find(frame, "VersusLine.Rival.Initial", missing),
-		rivalScale = if rival ~= nil then UiKit.scaleOf(rival, BOP_NAME) else nil,
-	}
-
-	return if #missing == 0 then lines :: any else nil
-end
-
--- Everything optional: a layout without one of these simply skips it.
-local function bindExtras(view: View)
-	view.neons = {}
-	view.waves = {}
-
-	for _, panel in { view.songCard, view.scorePanel } do
-		local outline = UiKit.child(panel, "Outline", "ImageLabel")
-
-		if outline ~= nil and panel:IsA("ImageLabel") then
-			table.insert(view.neons, NeonPanel.bind(panel, panel, outline, panel))
-		end
-	end
-
-	for _, panel in { view.songCard, view.scorePanel, view.lifePanel } do
-		local wave = HudWave.bind(panel)
-
-		if wave ~= nil then
-			table.insert(view.waves, wave)
-		end
-	end
-
-	view.lifeGhost = UiKit.child(view.lifeFill.Parent, "Ghost", "GuiObject")
-	view.lifeShine = UiKit.child(view.lifeFill, "Shine", "UIGradient")
-	view.burst = UiKit.child(view.body, "Burst", "GuiObject")
-	view.burstBeat = if view.burst ~= nil then UiKit.scaleOf(view.burst, BEAT_NAME) else nil
-	view.burstColor = if view.burst ~= nil and view.burst:IsA("ImageLabel") then view.burst.ImageColor3 else Colors.White
-	view.numberShine = view.number:FindFirstChildOfClass("UIGradient")
-	view.ring = HudFx.effectOf(view.combo:FindFirstChild("BeatRing"))
-	view.sparkle = HudFx.effectOf(view.combo:FindFirstChild("Sparkle"))
-	view.shatter = HudFx.effectOf(view.combo:FindFirstChild("Shatter"))
-	view.hitBurst = HudFx.effectOf(view.combo:FindFirstChild("HitBurst"))
-	view.rowShine = {}
-
-	for _, label in { view.label, view.multiplier, view.shield } do
-		local gradient = label:FindFirstChildOfClass("UIGradient")
-
-		if gradient ~= nil then
-			table.insert(view.rowShine, gradient)
-		end
-	end
-
-	view.edges = UiKit.child(view.frame, "EdgeGlow", "GuiObject")
-	view.glows = {}
-
-	for _, name in GLOW_NAMES do
-		local fade = HudFx.fadeOf(if view.edges ~= nil then view.edges:FindFirstChild(name) else nil)
-
-		if fade ~= nil then
-			view.glows[name] = fade
-		end
-	end
-end
-
-local function bindView(name: LayoutName, frame: GuiObject): View?
-	local missing = {}
-	local lines = bindLines(frame, missing)
-	local body = find(frame, "Combo.Body", missing)
-	local row = find(frame, "Combo.Row", missing)
-	local line = find(frame, "GradeLine", missing)
-	local grade = find(frame, "GradeLine.Grade", missing)
-	local detail = find(frame, "GradeLine.Detail", missing)
-	local view = {
-		name = name,
-		frame = frame,
-		lines = lines,
-		songCard = find(frame, "SongCard", missing),
-		title = find(frame, "SongCard.Title", missing),
-		pill = find(frame, "SongCard.Difficulty", missing),
-		pillText = find(frame, "SongCard.Difficulty.Label", missing),
-		scorePanel = find(frame, "ScorePanel", missing),
-		scoreValue = find(frame, "ScorePanel.Value", missing),
-		lifePanel = find(frame, "LifePanel", missing),
-		lifeFill = find(frame, "LifePanel.Track.Fill", missing),
-		pause = find(frame, "Pause", missing),
-		combo = find(frame, "Combo", missing),
-		body = body,
-		number = find(frame, "Combo.Body.Number", missing),
-		row = row,
-		label = find(frame, "Combo.Row.Label", missing),
-		multiplier = find(frame, "Combo.Row.Multiplier", missing),
-		shield = find(frame, "Combo.Row.Shield", missing),
-		line = line,
-	}
-
-	if #missing > 0 then
-		local list = table.concat(missing, ", ")
-		warn(("[DanceDanceStep] PadHud.%s is missing %s; that layout will not draw"):format(name, list))
-		return nil
-	end
-
-	local bound = view :: any
-	bound.songHome = view.songCard.Position
-	bound.bodyScale = UiKit.scaleOf(body, POP_NAME)
-	bound.rowScale = UiKit.scaleOf(row, POP_NAME)
-	bound.lineScale = UiKit.scaleOf(line, POP_NAME)
-	bound.gradeLine = GradeLine.bind(line, bound.lineScale, grade, detail)
-	-- A UIScale only takes effect alone, so the beat scales the parents of the
-	-- parts that already pop.
-	bound.comboBeat = UiKit.scaleOf(view.combo, BEAT_NAME)
-	bound.songBeat = UiKit.scaleOf(view.songCard, BEAT_NAME)
-	bound.scoreBeat = UiKit.scaleOf(view.scorePanel, BEAT_NAME)
-	bound.lifeBeat = UiKit.scaleOf(view.lifePanel, BEAT_NAME)
-	bound.pauseBeat = UiKit.scaleOf(view.pause, BEAT_NAME)
-	UiKit.fitSliceToHeight(view.lifePanel)
-	bindExtras(bound)
-
-	return bound
 end
 
 -- The labels in a row size to their text, so their size follows the row's
@@ -542,7 +315,15 @@ end
 
 -- nil when the place has no PadHud or none of its layouts is complete.
 function PadHud.new(gui: ScreenGui, styles: Styles): PadHud?
+	local scope = Fusion.scoped(Fusion)
+	local values = Values.new(scope)
+	local paused = Signal.new()
 	local views: { View } = {}
+	local props = {
+		OnPause = function()
+			paused:Fire()
+		end,
+	}
 
 	for _, name in PadHud.Layouts do
 		local frame = gui:FindFirstChild(name)
@@ -552,7 +333,7 @@ function PadHud.new(gui: ScreenGui, styles: Styles): PadHud?
 			continue
 		end
 
-		local view = bindView(name, frame)
+		local view = FusionTemplate.View(scope, name, frame, values, props)
 
 		if view ~= nil then
 			table.insert(views, view)
@@ -560,23 +341,22 @@ function PadHud.new(gui: ScreenGui, styles: Styles): PadHud?
 	end
 
 	if #views == 0 then
+		paused:Destroy()
+		Fusion.doCleanup(scope)
 		return nil
 	end
 
 	local fields: Fields = {
+		scope = scope,
+		values = values,
 		gui = gui,
 		views = views,
 		active = views[1],
 		styles = styles,
 		tweens = TweenSlots.new(),
 		viewport = nil,
-		blockShown = false,
-		lifeShown = true,
-		lineShown = false,
-		comboShown = false,
 		milestoneShowing = false,
 		combo = 0,
-		multiplierValue = 1,
 		tier = 0,
 		comboToken = 0,
 		lineToken = 0,
@@ -594,27 +374,27 @@ function PadHud.new(gui: ScreenGui, styles: Styles): PadHud?
 		sparkleSize = 1,
 		breakAt = -math.huge,
 		scoreAt = -math.huge,
-		scoreText = "",
 		life = 1,
 		lifeLow = false,
 		lifeHitAt = -math.huge,
+		Paused = paused,
 	}
 	local self = setmetatable(fields, PadHud)
 
-	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(function()
+	table.insert(scope, GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(function()
 		if self.viewport ~= nil then
 			self:applyLayout(self.viewport)
 		end
-	end)
+	end))
 
 	for _, view in views do
 		view.lines.time.Visible = false
 		view.lines.versus.Visible = false
 		fitText(view)
-		view.frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		table.insert(scope, view.frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 			fitText(view)
 			coverScreen(view, gui)
-		end)
+		end))
 	end
 
 	self:setSong("", "")
@@ -689,25 +469,14 @@ end
 
 -- Returns whether any layout has a pause button to bind.
 function PadHud.bindPause(self: PadHud, callback: () -> ()): boolean
-	for _, view in self.views do
-		view.pause.Activated:Connect(callback)
-	end
+	self.Paused:Connect(callback)
 
 	return #self.views > 0
 end
 
 function PadHud.setVisible(self: PadHud, visible: boolean)
-	self.blockShown = visible
+	self.values.BlockShown:set(visible)
 	PadHud.setShown(self.gui, "BlockShown", visible)
-
-	for _, view in self.views do
-		for _, part in { view.songCard, view.scorePanel, view.pause, view.combo } do
-			part.Visible = visible
-		end
-
-		view.lifePanel.Visible = visible and self.lifeShown
-		view.line.Visible = visible and self.lineShown
-	end
 
 	if not visible then
 		self:_setRainbow(false)
@@ -721,12 +490,7 @@ function PadHud.setVisible(self: PadHud, visible: boolean)
 end
 
 function PadHud._showCombo(self: PadHud, shown: boolean)
-	self.comboShown = shown
-
-	for _, view in self.views do
-		view.body.Visible = shown
-		view.row.Visible = shown
-	end
+	self.values.ComboShown:set(shown)
 end
 
 local function scaleIn(view: View, field: ScaleField): UIScale
@@ -750,9 +514,7 @@ function PadHud._pop(self: PadHud, field: ScaleField, from: number, seconds: num
 end
 
 function PadHud._setLabelText(self: PadHud, text: string)
-	for _, view in self.views do
-		view.label.Text = text
-	end
+	self.values.ComboLabel:set(text)
 end
 
 function PadHud.reset(self: PadHud)
@@ -793,23 +555,16 @@ function PadHud.reset(self: PadHud)
 end
 
 function PadHud.setSong(self: PadHud, title: string, difficulty: string)
-	for _, view in self.views do
-		view.title.Text = string.upper(title)
-		view.pillText.Text = string.upper(difficulty)
-		view.pill.Visible = difficulty ~= ""
-	end
+	self.values.Title:set(title)
+	self.values.Difficulty:set(difficulty)
 end
 
 function PadHud.setScore(self: PadHud, text: string)
-	if text ~= self.scoreText and self.blockShown then
+	if text ~= peek(self.values.Score) and peek(self.values.BlockShown) then
 		self.scoreAt = os.clock()
 	end
 
-	self.scoreText = text
-
-	for _, view in self.views do
-		view.scoreValue.Text = text
-	end
+	self.values.Score:set(text)
 end
 
 function PadHud._setLifeLow(self: PadHud, low: boolean)
@@ -839,18 +594,14 @@ function PadHud._setLifeLow(self: PadHud, low: boolean)
 end
 
 function PadHud.setLifeShown(self: PadHud, shown: boolean)
-	self.lifeShown = shown
-
-	for _, view in self.views do
-		view.lifePanel.Visible = self.blockShown and shown
-	end
+	self.values.LifeShown:set(shown)
 end
 
 function PadHud.setLife(self: PadHud, fraction: number)
 	local size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
 	local lost = fraction < self.life
 
-	if fraction ~= self.life and self.blockShown then
+	if fraction ~= self.life and peek(self.values.BlockShown) then
 		self.lifeHitAt = os.clock()
 	end
 
@@ -918,7 +669,7 @@ end
 function PadHud._heat(self: PadHud): number
 	local tiers = #self.styles.comboTiers
 
-	if not self.comboShown or self.tier < 1 or tiers < 2 then
+	if not peek(self.values.ComboShown) or self.tier < 1 or tiers < 2 then
 		return 0
 	end
 
@@ -928,7 +679,7 @@ end
 -- Called every frame of a pad run with the song's beat (fractional) and how
 -- loud the song is (PlaybackLoudness, 0 when there is no audio).
 function PadHud.groove(self: PadHud, beat: number, fever: boolean, loudness: number?)
-	if not self.blockShown or beat < 0 then
+	if not peek(self.values.BlockShown) or beat < 0 then
 		return
 	end
 
@@ -1021,7 +772,8 @@ function PadHud._movePanels(self: PadHud, now: number, beat: number, pulse: numb
 end
 
 function PadHud._moveEffects(self: PadHud, phase: number, pulse: number, heat: number, fever: boolean)
-	local ringAlpha = if self.comboShown then (1 - phase) ^ 2 * (RING_ALPHA + RING_HEAT_ALPHA * heat) else 0
+	local comboShown = peek(self.values.ComboShown)
+	local ringAlpha = if comboShown then (1 - phase) ^ 2 * (RING_ALPHA + RING_HEAT_ALPHA * heat) else 0
 	local ringScale = RING_FROM + (RING_TO - RING_FROM) * (1 - (1 - phase) ^ 2)
 	local sparkle = since(self.sparkleAt, SPARKLE_SECONDS)
 	local sparkleScale = (SPARKLE_FROM + (SPARKLE_TO - SPARKLE_FROM) * (1 - (1 - sparkle) ^ 3)) * self.sparkleSize
@@ -1046,7 +798,7 @@ function PadHud._moveEffects(self: PadHud, phase: number, pulse: number, heat: n
 		if effect ~= nil then
 			effect.scale.Scale = sparkleScale
 			effect.fade.root.Rotation = SPARKLE_SPIN_DEGREES * sparkle
-			setFade(effect.fade, if self.comboShown then (1 - sparkle) ^ 1.5 else 0)
+			setFade(effect.fade, if comboShown then (1 - sparkle) ^ 1.5 else 0)
 			showFrame(effect, sparkle)
 		end
 
@@ -1060,7 +812,7 @@ function PadHud._moveEffects(self: PadHud, phase: number, pulse: number, heat: n
 		local hitBurst = view.hitBurst
 
 		if hitBurst ~= nil then
-			setFade(hitBurst.fade, if self.comboShown and hit < 1 then 1 else 0)
+			setFade(hitBurst.fade, if comboShown and hit < 1 then 1 else 0)
 			showFrame(hitBurst, hit)
 
 			if hitBurst.sheet ~= nil then
@@ -1098,9 +850,9 @@ function PadHud.setCombo(self: PadHud, combo: number)
 		self.tweens:stop("comboShake" .. view.name)
 		self.tweens:stop(view.rowScale)
 		view.body.Rotation = 0
-		view.number.Text = tostring(combo)
 	end
 
+	self.values.Number:set(combo)
 	self:_setScales("rowScale", 1)
 	self:_showCombo(true)
 
@@ -1115,7 +867,7 @@ function PadHud.setCombo(self: PadHud, combo: number)
 	self.tier = tier
 
 	local style = self.styles.comboTiers[tier].style
-	self:_setRainbow(style == nil and self.blockShown)
+	self:_setRainbow(style == nil and peek(self.values.BlockShown))
 
 	if style ~= nil then
 		self:_paintCombo(style)
@@ -1162,7 +914,7 @@ function PadHud._breakCombo(self: PadHud)
 	self.milestoneShowing = false
 	self:_setRainbow(false)
 
-	if lost < COMBO_SHOWN_FROM or not self.comboShown then
+	if lost < COMBO_SHOWN_FROM or not peek(self.values.ComboShown) then
 		self:_showCombo(false)
 		return
 	end
@@ -1170,10 +922,10 @@ function PadHud._breakCombo(self: PadHud)
 	local token = self.comboToken
 	self:_paintCombo(self.styles.grades.Miss)
 	self:_setLabelText("COMBO")
+	self.values.MultiplierShown:set(false)
 
 	for _, view in self.views do
 		self.tweens:stop("comboKick" .. view.name)
-		view.multiplier.Visible = false
 		view.body.Rotation = -SHAKE_DEGREES
 
 		local shake = self.tweens:play(
@@ -1196,11 +948,9 @@ function PadHud._breakCombo(self: PadHud)
 
 			drop.Completed:Connect(function(dropState: Enum.PlaybackState)
 				if dropState == Enum.PlaybackState.Completed and self.comboToken == token then
-					view.body.Visible = false
-					view.row.Visible = false
 					view.bodyScale.Scale = 1
 					view.rowScale.Scale = 1
-					self.comboShown = false
+					self.values.ComboShown:set(false)
 				end
 			end)
 		end)
@@ -1208,27 +958,21 @@ function PadHud._breakCombo(self: PadHud)
 end
 
 function PadHud._showMultiplier(self: PadHud)
-	local shown = self.multiplierValue > 1 and self.combo > 0 and not self.milestoneShowing
+	local multiplier = peek(self.values.Multiplier)
 
-	for _, view in self.views do
-		view.multiplier.Text = "x" .. tostring(self.multiplierValue)
-		view.multiplier.Visible = shown
-	end
+	self.values.MultiplierShown:set(multiplier > 1 and self.combo > 0 and not self.milestoneShowing)
 end
 
 function PadHud.setExtras(self: PadHud, multiplier: number, shieldReady: boolean)
-	local sample = self.views[1]
-	local multiplierWas = sample.multiplier.Visible
-	local shieldWas = sample.shield.Visible
+	local values = self.values
+	local multiplierWas = peek(values.MultiplierShown)
+	local shieldWas = peek(values.ShieldReady)
 
-	self.multiplierValue = multiplier
+	values.Multiplier:set(multiplier)
 	self:_showMultiplier()
+	values.ShieldReady:set(shieldReady)
 
-	for _, view in self.views do
-		view.shield.Visible = shieldReady
-	end
-
-	if (sample.multiplier.Visible and not multiplierWas) or (shieldReady and not shieldWas) then
+	if (peek(values.MultiplierShown) and not multiplierWas) or (shieldReady and not shieldWas) then
 		self:_pop("rowScale", MILESTONE_BUMP)
 	end
 end
@@ -1236,7 +980,7 @@ end
 -- The milestone is called out by the combo itself: the number and its label
 -- swell, and the label reads the milestone until the next phrase.
 function PadHud.showMilestone(self: PadHud, text: string)
-	if not self.comboShown then
+	if not peek(self.values.ComboShown) then
 		return
 	end
 
@@ -1255,7 +999,7 @@ function PadHud.showMilestone(self: PadHud, text: string)
 		self.tweens:play(view.body, MILESTONE_WOBBLE_INFO, { Rotation = 0 }, "comboKick" .. view.name)
 	end
 
-	task.delay(MILESTONE_HOLD_SECONDS, function()
+	TickClock.Delay(MILESTONE_HOLD_SECONDS, function()
 		if self.milestoneToken == token then
 			self.milestoneShowing = false
 			self:_setLabelText("COMBO")
@@ -1266,11 +1010,10 @@ end
 
 function PadHud.clearLine(self: PadHud)
 	self.lineToken += 1
-	self.lineShown = false
+	self.values.LineShown:set(false)
 
 	for _, view in self.views do
 		GradeLine.set(view.gradeLine, "", nil, nil)
-		view.line.Visible = false
 	end
 end
 
@@ -1279,7 +1022,7 @@ end
 function PadHud.showLine(self: PadHud, text: string, detail: string?, style: TextStyle, punch: number, hold: number?)
 	self.lineToken += 1
 	local token = self.lineToken
-	self.lineShown = true
+	self.values.LineShown:set(true)
 
 	for _, view in self.views do
 		local line = view.gradeLine
@@ -1287,7 +1030,6 @@ function PadHud.showLine(self: PadHud, text: string, detail: string?, style: Tex
 			self.tweens:stop(part)
 		end)
 		GradeLine.set(line, text, detail, style)
-		view.line.Visible = self.blockShown
 		view.line.Rotation = LINE_SLAM_DEGREES
 		self.tweens:play(view.line, LINE_SLAM_INFO, { Rotation = 0 })
 
@@ -1303,7 +1045,7 @@ function PadHud.showLine(self: PadHud, text: string, detail: string?, style: Tex
 		return
 	end
 
-	task.delay(hold, function()
+	TickClock.Delay(hold, function()
 		if self.lineToken ~= token then
 			return
 		end
@@ -1343,6 +1085,13 @@ end
 function PadHud.showShieldSave(self: PadHud)
 	self:showLine("SHIELD!", "COMBO SAVED", self.styles.shield, 1.3, LINE_HOLD_SECONDS)
 	self:_pop("bodyScale", MILESTONE_BUMP)
+end
+
+function PadHud.Destroy(self: PadHud)
+	self:_setRainbow(false)
+	self.tweens:cancelAll()
+	self.Paused:Destroy()
+	Fusion.doCleanup(self.scope)
 end
 
 return PadHud

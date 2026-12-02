@@ -21,7 +21,7 @@ local StepPad = require(script.Run.Pad.StepPad)
 local BUILT_GUI_NAME = "Built"
 
 export type HUD = {
-	-- The layer the code-built pieces (step keys, song bar) draw in.
+	-- The Built layer, where the step grid and the song bar are authored; the screen is measured by it.
 	gui: ScreenGui,
 	run: AuthoredRunHud.AuthoredRunHud,
 	hints: HintBar.HintBar,
@@ -59,7 +59,7 @@ local function abilityFrames(padGui: ScreenGui?, run: AuthoredRunHud.AuthoredRun
 end
 
 function HUD.build(windows: MenuScreen.MenuScreen): HUD
-	-- The code-built pieces need a screen even if the place lost the Built layer.
+	-- The screen is measured by this layer, so a place that lost it still gets an empty one.
 	local gui = UILoader.Layer(BUILT_GUI_NAME)
 		or UiKit.create("ScreenGui", {
 			Name = BUILT_GUI_NAME,

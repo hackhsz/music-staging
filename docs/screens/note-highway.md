@@ -2,9 +2,9 @@
 
 **What it is.** The highway mode's lanes: arrows fall down each lane onto a receptor set into the on-screen key. On touch the whole lane is the button.
 
-**Where.** Built in code by `Interface/Canvases/HUD/Run/Highway/NoteHighway`, parented to the PlayerGui and set up in `Client/Inits/Main` with the run HUD's lane keys (`hud.run:getLaneKeys()`). `Controllers/HighwayController.luau` decides what is on it.
+**Where.** `Designer.HUD.Run.Highway.HighwayLayer` in the Derail layer, bound by `Interface/Canvases/HUD/Run/Highway/NoteHighway` and set up in `Client/Inits/Main` with the run HUD's lane keys (`hud.run:getLaneKeys()`). `Controllers/HighwayController.luau` decides what is on it.
 
-**Names the code needs.** It sits inside the key buttons the run HUD hands it (`getLaneKeys()`), so those keep their names. Built here: notes with `Arrow`, `Mark`, `Tail` (with `Core`) children.
+**Names the code needs.** The lanes draw only when all four `LaneKey` roles are tagged in the HUD. `HighwayLayer` holds the hidden pieces every lane, note and effect copies: `Track` and `SplashRing` (each with a UIStroke), `Note` (with `Arrow`, `Mark`, `Tail.Core`), `BeatLine`, `Splash`, `Receptor` and `Glow`.
 
 **States.** Hidden; shown with lanes; notes falling, held (tail) and hit; lane pressed or released.
 

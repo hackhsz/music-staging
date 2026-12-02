@@ -69,29 +69,6 @@ function UiKit.label(parent: Instance, name: string, text: string, color: Color3
 	return label
 end
 
-function UiKit.button(parent: Instance, name: string, text: string, color: Color3, properties: { [string]: any }?): any
-	local button = UiKit.create("TextButton", {
-		Name = name,
-		BackgroundTransparency = 0.18,
-		BackgroundColor3 = UiKit.Colors.Surface,
-		BorderSizePixel = 0,
-		TextColor3 = color,
-		FontFace = UiKit.FontFace,
-		TextScaled = true,
-		Text = text,
-	}, nil)
-
-	if properties ~= nil then
-		for key, value in properties do
-			button[key] = value
-		end
-	end
-
-	button.Parent = parent
-
-	return button
-end
-
 -- TextScaled sizes each label on its own, so a short row renders far bigger
 -- than a long one beside it and a list looks broken. Cap the size to keep a
 -- group even; the text still shrinks to fit when it is long.
@@ -117,8 +94,8 @@ function UiKit.child(parent: Instance?, name: string, className: string): any
 	return if found ~= nil and found:IsA(className) then found else nil
 end
 
--- An item's picture: its uploaded icon when it has one, drawn by an Art image
--- beside the glyph (authored, or made to match the glyph), else its placeholder glyph.
+-- An item's picture: its uploaded icon in the Art image authored beside the glyph,
+-- else its placeholder glyph.
 function UiKit.setIcon(glyph: TextLabel?, text: string?, icon: string?)
 	local holder = if glyph ~= nil then glyph.Parent else nil
 
@@ -126,34 +103,22 @@ function UiKit.setIcon(glyph: TextLabel?, text: string?, icon: string?)
 		return
 	end
 
-	local hasIcon = type(icon) == "string" and icon ~= ""
-	-- Two glyphs can share a holder (a quest row has its icon and its reward), so each gets its own image.
+	-- Two glyphs can share a holder (a quest row has its icon and its reward), so each has its own image.
 	local artName = if glyph.Name == "Glyph" then "Art" else glyph.Name .. "Art"
 	local art = UiKit.child(holder, artName, "ImageLabel")
-
-	if art == nil and hasIcon then
-		art = UiKit.create("ImageLabel", {
-			Name = artName,
-			BackgroundTransparency = 1,
-			AnchorPoint = glyph.AnchorPoint,
-			Position = glyph.Position,
-			Size = glyph.Size,
-			ZIndex = glyph.ZIndex,
-			ScaleType = Enum.ScaleType.Fit,
-		}, holder)
-	end
+	local showsIcon = art ~= nil and type(icon) == "string" and icon ~= ""
 
 	if art ~= nil then
-		if hasIcon then
+		if showsIcon then
 			UiKit.setImage(art, icon :: string)
 		else
 			art.Image = ""
 		end
 
-		art.Visible = hasIcon
+		art.Visible = showsIcon
 	end
 
-	glyph.Text = if hasIcon then "" else text or ""
+	glyph.Text = if showsIcon then "" else text or ""
 end
 
 function UiKit.imageState(target: ImageLabel | ImageButton): ImageState

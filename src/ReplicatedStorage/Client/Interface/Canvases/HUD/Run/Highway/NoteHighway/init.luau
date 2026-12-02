@@ -1,15 +1,19 @@
 --!strict
 local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Client = ReplicatedStorage:WaitForChild("Client")
+local Fusion = require(Shared.Packages.Fusion)
 local Ease = require(Shared:WaitForChild("Utility"):WaitForChild("Ease"))
 local HighwayLanes = require(Shared:WaitForChild("Gameplay"):WaitForChild("HighwayLanes"))
 local HudContract = require(Shared:WaitForChild("Configurations"):WaitForChild("HudContract"))
+local FusionTemplate = require(script.FusionTemplate)
+local Values = require(script.Values)
 local UiKit = require(Client.Interface.Utils.UiKit)
+
+local peek = Fusion.peek
 
 -- Where notes enter, as a fraction of the screen's height, unless a HUD panel
 -- above the lanes reaches lower; then they start just under it.
@@ -18,11 +22,9 @@ local AVOID_GAP = 8
 local AVOID_ROLES = { "ScoreGroup", "PauseButton" }
 local TRACK_GROW_SECONDS = 0.35
 local TRACK_WIDTH_SCALE = 0.82
-local TRACK_COLOR = Color3.fromRGB(24, 10, 34)
 -- Each lane is a dark shade of its own colour that fades in from the top, so
 -- the four lanes read as the four colours rather than as grey slabs.
 local TRACK_LANE_SHADE = 0.22
-local TRACK_TRANSPARENCY = 0.35
 local TRACK_STROKE_TRANSPARENCY = 0.55
 local BEAT_LINE_TRANSPARENCY = 0.85
 local BAR_LINE_TRANSPARENCY = 0.7
@@ -35,7 +37,6 @@ local TAIL_WIDTH = 0.36
 local TAIL_TRANSPARENCY = 0.3
 local TAIL_HOLDING_TRANSPARENCY = 0.05
 local TAIL_DROPPED_TRANSPARENCY = 0.6
-local TAIL_CORE_WIDTH = 0.4
 local TAIL_SHIMMER = 0.12
 local TAIL_SHIMMER_RATE = 18
 local MISS_GREY = 0.85
@@ -88,11 +89,7 @@ local PAST_TRAVEL = 0.12
 -- beat, full brightness on it.
 local PULSE_DEPTH = 0.18
 local METER_HIT_SECONDS = 0.2
-
--- Only used when the place has no authored lane keys.
-local FALLBACK_KEY_SIZE = 76
-local FALLBACK_GAP = 10
-local FALLBACK_MARGIN = 28
+local LAYER_NAME = "HighwayLayer"
 
 -- tail is a hold's length in the same units as progress (0 for a tap); state
 -- is "holding" while its key is kept down, or "dropped" once let go early.
@@ -165,9 +162,14 @@ type Lane = {
 	confirmSeconds: number,
 }
 
+type Scope = Fusion.Scope<typeof(Fusion)>
+
 type Fields = {
-	gui: ScreenGui?,
-	layer: Frame,
+	scope: Scope,
+	values: Values.Values,
+	parts: FusionTemplate.Parts?,
+	-- The receptors and glows set into the keys while the highway runs.
+	frozenScope: Scope?,
 	lanes: { Lane },
 	panel: ImageLabel?,
 	panelColor: Color3,
@@ -189,8 +191,8 @@ type Fields = {
 
 -- Friday Night Funkin' style lanes inside the HUD's own key panel: arrows fall
 -- down each lane onto a receptor arrow set into the authored keycap, on the
--- beat. On touch the whole lane is the button. Drawing only: the controller
--- decides what is on it.
+-- beat. On touch the whole lane is the button. Every piece is a copy of one
+-- authored in HighwayLayer. Drawing only: the controller decides what is on it.
 local NoteHighway = {}
 NoteHighway.__index = NoteHighway
 
@@ -268,136 +270,72 @@ local function avoidedPanels(host: Instance): { GuiObject }
 	return panels
 end
 
-local function arrowImage(parent: Instance, name: string, lane: number, zIndex: number): ImageLabel
-	return UiKit.create("ImageLabel", {
-		Name = name,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		Image = HighwayLanes.ArrowImage,
-		Rotation = HighwayLanes.get(lane).rotation,
-		ZIndex = zIndex,
-	}, parent)
-end
-
--- The code-built stand-in for the authored keys: four dark boxes at the bottom
--- right, where the art puts them.
-local function buildFallbackKeys(layer: Frame): { GuiObject }
-	local keys: { GuiObject } = {}
-
-	for lane = 1, HighwayLanes.Count do
-		local fromRight = (HighwayLanes.Count - lane) * (FALLBACK_KEY_SIZE + FALLBACK_GAP)
-
-		local key: Frame = UiKit.create("Frame", {
-			Name = "FallbackKey" .. lane,
-			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -FALLBACK_MARGIN - fromRight, 1, -FALLBACK_MARGIN),
-			Size = UDim2.fromOffset(FALLBACK_KEY_SIZE, FALLBACK_KEY_SIZE),
-			BackgroundColor3 = TRACK_COLOR,
-			BackgroundTransparency = 0.2,
-			BorderSizePixel = 0,
-			ZIndex = 2,
-		}, layer)
-		UiKit.create("UICorner", { CornerRadius = UDim.new(0.18, 0) }, key)
-
-		table.insert(keys, key)
-	end
-
-	return keys
-end
-
+-- authoredKeys are the HUD's lane keys, left to right: the lanes draw only when all of them
+-- are tagged, in the HighwayLayer authored beside them.
 function NoteHighway.new(authoredKeys: { GuiObject }): NoteHighway
-	local useAuthored = #authoredKeys == HighwayLanes.Count
-	local host: Instance? = if useAuthored then authoredKeys[1]:FindFirstAncestorOfClass("ScreenGui") else nil
-	local gui: ScreenGui? = nil
-
-	if host == nil then
-		useAuthored = false
-		gui = UiKit.create("ScreenGui", {
-			Name = "DanceDanceStepHighway",
-			ResetOnSpawn = false,
-			DisplayOrder = 5,
-		}, Players.LocalPlayer:WaitForChild("PlayerGui"))
-		host = gui
-	end
-
+	local scope = Fusion.scoped(Fusion)
+	local values = Values.new(scope)
+	local complete = #authoredKeys == HighwayLanes.Count
+	local host: Instance? = if complete then authoredKeys[1]:FindFirstAncestorOfClass("ScreenGui") else nil
 	-- Lives in the same ScreenGui as the keys, so their absolute positions and
 	-- the notes' share one coordinate space whatever the inset settings are.
-	local layer: Frame = UiKit.create("Frame", {
-		Name = "HighwayLayer",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		ZIndex = 10,
-		Visible = false,
-	}, host)
-
-	local keys: { GuiObject } = if useAuthored then authoredKeys else buildFallbackKeys(layer)
+	local parts = FusionTemplate.Layer(scope, UiKit.authored(host, LAYER_NAME, "Frame"), values)
 	local lanes = {}
 
-	for lane, key in keys do
-		local laneColor = HighwayLanes.get(lane).color
-		local track: Frame = UiKit.create("Frame", {
-			Name = "Track" .. lane,
-			AnchorPoint = Vector2.new(0.5, 0),
-			BackgroundColor3 = TRACK_COLOR:Lerp(laneColor, TRACK_LANE_SHADE),
-			BackgroundTransparency = TRACK_TRANSPARENCY,
-			BorderSizePixel = 0,
-			ZIndex = 1,
-		}, layer)
-		UiKit.create("UICorner", { CornerRadius = UDim.new(0, 10) }, track)
-		UiKit.create("UIGradient", {
-			Rotation = 90,
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(0.35, 0.4),
-				NumberSequenceKeypoint.new(1, 0),
-			}),
-		}, track)
-		local trackStroke: UIStroke = UiKit.create("UIStroke", {
-			Color = HighwayLanes.get(lane).color,
-			Thickness = 2,
-			Transparency = TRACK_STROKE_TRANSPARENCY,
-		}, track)
-
-		local legend = if useAuthored then key:FindFirstChildWhichIsA("TextLabel") else nil
-
-		table.insert(lanes, {
-			key = key,
-			keyColor = if isImage(key) then (key :: any).ImageColor3 else nil,
-			authoredPosition = key.Position,
-			authoredAnchor = key.AnchorPoint,
-			legend = legend,
-			meter = if useAuthored then meterOf(key) else nil,
-			track = track,
-			trackStroke = trackStroke,
-			-- The stand-in keys carry their receptor from the start.
-			receptor = if useAuthored then nil else arrowImage(key, "Receptor", lane, 3),
-			glow = nil,
-			approach = 0,
-			held = false,
-			sustain = false,
-			receptorScale = RECEPTOR_SCALE,
-			receptorVelocity = 0,
-			nextSparkle = 0,
-			confirmColor = Color3.new(1, 1, 1),
-			confirmAt = -math.huge,
-			confirmSeconds = CONFIRM_SECONDS,
-		})
+	if not complete then
+		warn("[DanceDanceStep] the HUD has no LaneKey1-4 tagged; the highway will not draw")
 	end
 
-	local panelParent = if useAuthored then keys[1].Parent else nil
+	if parts ~= nil and complete then
+		for lane, key in authoredKeys do
+			local laneColor = HighwayLanes.get(lane).color
+			local track = FusionTemplate.copy(scope, parts.track, {
+				Name = "Track" .. lane,
+				BackgroundColor3 = parts.track.BackgroundColor3:Lerp(laneColor, TRACK_LANE_SHADE),
+				Visible = true,
+				Parent = parts.layer,
+			})
+			local trackStroke = track:FindFirstChildOfClass("UIStroke") :: UIStroke
+
+			trackStroke.Color = laneColor
+			table.insert(lanes, {
+				key = key,
+				keyColor = if isImage(key) then (key :: any).ImageColor3 else nil,
+				authoredPosition = key.Position,
+				authoredAnchor = key.AnchorPoint,
+				legend = key:FindFirstChildWhichIsA("TextLabel"),
+				meter = meterOf(key),
+				track = track,
+				trackStroke = trackStroke,
+				receptor = nil,
+				glow = nil,
+				approach = 0,
+				held = false,
+				sustain = false,
+				receptorScale = RECEPTOR_SCALE,
+				receptorVelocity = 0,
+				nextSparkle = 0,
+				confirmColor = Color3.new(1, 1, 1),
+				confirmAt = -math.huge,
+				confirmSeconds = CONFIRM_SECONDS,
+			})
+		end
+	end
+
+	local panelParent = if #lanes > 0 then authoredKeys[1].Parent else nil
 	local panel: ImageLabel? = if panelParent ~= nil and panelParent:IsA("ImageLabel") then panelParent else nil
 
 	local fields: Fields = {
-		gui = gui,
-		layer = layer,
+		scope = scope,
+		values = values,
+		parts = parts,
+		frozenScope = nil,
 		lanes = lanes,
 		panel = panel,
 		panelColor = if panel ~= nil then panel.ImageColor3 else Color3.new(1, 1, 1),
 		layout = if panel ~= nil then panel:FindFirstChildWhichIsA("UIListLayout") else nil,
 		frozen = false,
-		avoid = if useAuthored and host ~= nil then avoidedPanels(host) else {},
+		avoid = if host ~= nil and #lanes > 0 then avoidedPanels(host) else {},
 		shownAt = 0,
 		lastFrame = os.clock(),
 		notePool = {},
@@ -405,7 +343,7 @@ function NoteHighway.new(authoredKeys: { GuiObject }): NoteHighway
 		particles = {},
 		rings = {},
 		beatPhase = 1,
-		fontFace = fontOf(keys[1]),
+		fontFace = if #lanes > 0 then fontOf(authoredKeys[1]) else nil,
 		touches = {},
 		onPress = nil,
 		onRelease = nil,
@@ -414,20 +352,20 @@ function NoteHighway.new(authoredKeys: { GuiObject }): NoteHighway
 
 	for lane, entry in lanes do
 		for _, target in { entry.key, entry.track } do
-			target.InputBegan:Connect(function(input: InputObject)
-				if isPointer(input) and self.layer.Visible then
+			table.insert(scope, target.InputBegan:Connect(function(input: InputObject)
+				if isPointer(input) and peek(values.Shown) then
 					self.touches[input] = lane
 
 					if self.onPress ~= nil then
 						self.onPress(lane)
 					end
 				end
-			end)
+			end))
 		end
 	end
 
 	-- Released wherever the finger lifts, which is often off the key it began on.
-	UserInputService.InputEnded:Connect(function(input: InputObject)
+	table.insert(scope, UserInputService.InputEnded:Connect(function(input: InputObject)
 		local lane = self.touches[input]
 
 		if lane ~= nil then
@@ -437,14 +375,14 @@ function NoteHighway.new(authoredKeys: { GuiObject }): NoteHighway
 				self.onRelease(lane)
 			end
 		end
-	end)
+	end))
 
 	return self
 end
 
--- Whether the notes land on the place's own keys rather than drawn stand-ins.
+-- Whether the lanes draw on the place's keys, which then stand in for the touch pad.
 function NoteHighway.usesAuthoredKeys(self: NoteHighway): boolean
-	return self.gui == nil
+	return #self.lanes > 0
 end
 
 -- callback receives the lane of a key or lane that was tapped or clicked.
@@ -465,8 +403,9 @@ end
 function NoteHighway._freezeKeys(self: NoteHighway)
 	local panel = self.panel
 	local layout = self.layout
+	local parts = self.parts
 
-	if self.frozen or panel == nil or layout == nil then
+	if self.frozen or panel == nil or layout == nil or parts == nil then
 		return
 	end
 
@@ -487,8 +426,11 @@ function NoteHighway._freezeKeys(self: NoteHighway)
 		positions[lane] = UDim2.fromScale(center.X / area.X, center.Y / area.Y)
 	end
 
+	local frozenScope = self.scope:innerScope()
+
 	layout.Parent = nil
 	self.frozen = true
+	self.frozenScope = frozenScope
 
 	for lane, entry in self.lanes do
 		local key = entry.key
@@ -498,17 +440,16 @@ function NoteHighway._freezeKeys(self: NoteHighway)
 		key.AnchorPoint = Vector2.new(0.5, 0.5)
 		key.Position = position
 
-		local glow: ImageLabel = UiKit.create("ImageLabel", {
+		local glow: ImageLabel = FusionTemplate.copy(frozenScope, parts.glow, {
 			Name = "HighwayGlow" .. lane,
-			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = position,
 			Size = UDim2.new(size.X.Scale * GLOW_SCALE, 0, size.Y.Scale * GLOW_SCALE, 0),
-			BackgroundTransparency = 1,
 			Image = if isImage(key) then (key :: any).Image else "",
 			ImageColor3 = HighwayLanes.get(lane).color,
-			ImageTransparency = 1,
 			ZIndex = key.ZIndex - 1,
-		}, panel)
+			Visible = true,
+			Parent = panel,
+		})
 		entry.glow = glow
 
 		-- The aspect constraint the key carries keeps its glow the key's shape.
@@ -522,9 +463,13 @@ function NoteHighway._freezeKeys(self: NoteHighway)
 			entry.legend.Visible = false
 		end
 
-		local receptor = arrowImage(key, "HighwayReceptor", lane, key.ZIndex + 1)
-		UiKit.create("UIAspectRatioConstraint", { AspectRatio = 1 }, receptor)
-		entry.receptor = receptor
+		entry.receptor = FusionTemplate.copy(frozenScope, parts.receptor, {
+			Name = "HighwayReceptor",
+			Rotation = HighwayLanes.get(lane).rotation,
+			ZIndex = key.ZIndex + 1,
+			Visible = true,
+			Parent = key,
+		})
 	end
 end
 
@@ -536,16 +481,14 @@ function NoteHighway._unfreezeKeys(self: NoteHighway)
 		return
 	end
 
-	for _, entry in self.lanes do
-		if entry.glow ~= nil then
-			entry.glow:Destroy()
-			entry.glow = nil
-		end
+	if self.frozenScope ~= nil then
+		Fusion.doCleanup(self.frozenScope)
+		self.frozenScope = nil
+	end
 
-		if entry.receptor ~= nil then
-			entry.receptor:Destroy()
-			entry.receptor = nil
-		end
+	for _, entry in self.lanes do
+		entry.glow = nil
+		entry.receptor = nil
 
 		if entry.legend ~= nil then
 			entry.legend.Visible = true
@@ -565,12 +508,12 @@ end
 -- Showing grows the lanes up out of the keys and sets the receptors in place;
 -- hiding hands the authored pieces back exactly as the art had them.
 function NoteHighway.setVisible(self: NoteHighway, visible: boolean)
-	if visible and not self.layer.Visible then
+	if visible and not peek(self.values.Shown) then
 		self.shownAt = os.clock()
 		self:_freezeKeys()
 	end
 
-	self.layer.Visible = visible
+	self.values.Shown:set(visible)
 
 	if visible then
 		self:_animateKeys(os.clock())
@@ -763,19 +706,13 @@ function NoteHighway._takeParticle(self: NoteHighway): Particle?
 		end
 	end
 
-	if #self.particles >= PARTICLE_POOL then
+	local parts = self.parts
+
+	if #self.particles >= PARTICLE_POOL or parts == nil then
 		return nil
 	end
 
-	local frame: Frame = UiKit.create("Frame", {
-		Name = "Splash",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BorderSizePixel = 0,
-		ZIndex = 6,
-		Visible = false,
-	}, self.layer)
-	UiKit.create("UICorner", { CornerRadius = UDim.new(0.25, 0) }, frame)
-
+	local frame: Frame = FusionTemplate.copy(self.scope, parts.splash, { Parent = parts.layer })
 	local particle: Particle = {
 		frame = frame,
 		live = false,
@@ -826,22 +763,16 @@ function NoteHighway._takeRing(self: NoteHighway): Ring?
 		end
 	end
 
-	if #self.rings >= RING_POOL then
+	local parts = self.parts
+
+	if #self.rings >= RING_POOL or parts == nil then
 		return nil
 	end
 
-	local frame: Frame = UiKit.create("Frame", {
-		Name = "SplashRing",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundTransparency = 1,
-		ZIndex = 6,
-		Visible = false,
-	}, self.layer)
-	UiKit.create("UICorner", { CornerRadius = UDim.new(0.5, 0) }, frame)
-
+	local frame: Frame = FusionTemplate.copy(self.scope, parts.ring, { Parent = parts.layer })
 	local ring: Ring = {
 		frame = frame,
-		stroke = UiKit.create("UIStroke", { Thickness = 2 }, frame),
+		stroke = frame:FindFirstChildOfClass("UIStroke") :: UIStroke,
 		live = false,
 		bornAt = 0,
 		center = Vector2.zero,
@@ -865,71 +796,27 @@ function NoteHighway._sparkle(self: NoteHighway, lane: number, now: number)
 	self:_emit(now, from, travel, side * SPARKLE_SIZE, color, SPARKLE_SECONDS)
 end
 
--- Where a lane's key sits inside the layer: its centre and size.
+-- Where a lane's key sits inside the layer: its centre and size. Lanes only
+-- exist with the layer.
 function NoteHighway._keySpot(self: NoteHighway, lane: number): (Vector2, Vector2)
 	local key = self.lanes[lane].key
-	local center = key.AbsolutePosition - self.layer.AbsolutePosition + key.AbsoluteSize / 2
+	local layer = (self.parts :: FusionTemplate.Parts).layer
+	local center = key.AbsolutePosition - layer.AbsolutePosition + key.AbsoluteSize / 2
 
 	return center, key.AbsoluteSize
 end
 
 -- A note is an unrotated holder so its tail always runs up the lane, with the
 -- arrow turned to its direction inside it.
-function NoteHighway._buildNote(self: NoteHighway): Frame
-	local note: Frame = UiKit.create("Frame", {
-		Name = "Note",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ZIndex = 4,
-	}, self.layer)
+function NoteHighway._buildNote(self: NoteHighway, parts: FusionTemplate.Parts): Frame
+	local note: Frame = FusionTemplate.copy(self.scope, parts.note, { Parent = parts.layer })
+	local mark = note:FindFirstChild("Mark")
 
-	local tail: Frame = UiKit.create("Frame", {
-		Name = "Tail",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.fromScale(0.5, 0.5),
-		BorderSizePixel = 0,
-		ZIndex = 3,
-		Visible = false,
-	}, note)
-	UiKit.create("UICorner", { CornerRadius = UDim.new(0.5, 0) }, tail)
-
-	local core: Frame = UiKit.create("Frame", {
-		Name = "Core",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(TAIL_CORE_WIDTH, 1),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BorderSizePixel = 0,
-		ZIndex = 3,
-		Visible = false,
-	}, tail)
-	UiKit.create("UICorner", { CornerRadius = UDim.new(0.5, 0) }, core)
-
-	arrowImage(note, "Arrow", 1, 4)
-
-	local mark: TextLabel = UiKit.create("TextLabel", {
-		Name = "Mark",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		TextScaled = true,
-		TextColor3 = Color3.new(1, 1, 1),
-		TextStrokeTransparency = 0.2,
-		ZIndex = 5,
-	}, note)
-	applyFont(mark, self.fontFace)
+	if mark ~= nil and mark:IsA("TextLabel") then
+		applyFont(mark, self.fontFace)
+	end
 
 	return note
-end
-
-function NoteHighway._buildBeatLine(self: NoteHighway): Frame
-	return UiKit.create("Frame", {
-		Name = "BeatLine",
-		AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BorderSizePixel = 0,
-		ZIndex = 2,
-	}, self.layer)
 end
 
 local function fadeFor(progress: number): number
@@ -954,9 +841,9 @@ end
 
 -- Where notes enter: below any HUD panel hanging over the lanes, and grown up
 -- from the keys while the highway first appears.
-function NoteHighway._trackTop(self: NoteHighway, left: number, right: number, keyTop: number): number
-	local origin = self.layer.AbsolutePosition
-	local top = self.layer.AbsoluteSize.Y * TRACK_TOP
+function NoteHighway._trackTop(self: NoteHighway, layer: Frame, left: number, right: number, keyTop: number): number
+	local origin = layer.AbsolutePosition
+	local top = layer.AbsoluteSize.Y * TRACK_TOP
 
 	for _, panel in self.avoid do
 		local panelLeft = panel.AbsolutePosition.X - origin.X
@@ -1036,6 +923,12 @@ end
 -- progress runs from 0 when something enters at the top to 1 when it sits on
 -- its key, which is the beat.
 function NoteHighway.render(self: NoteHighway, notes: { Note }, beatLines: { BeatLine })
+	local parts = self.parts
+
+	if parts == nil or #self.lanes == 0 then
+		return
+	end
+
 	local left, right, keyTop, keyCenterY = math.huge, -math.huge, math.huge, 0
 
 	for lane in self.lanes do
@@ -1048,7 +941,7 @@ function NoteHighway.render(self: NoteHighway, notes: { Note }, beatLines: { Bea
 		keyCenterY = center.Y
 	end
 
-	local top = self:_trackTop(left, right, keyTop)
+	local top = self:_trackTop(parts.layer, left, right, keyTop)
 
 	for lane, entry in self.lanes do
 		local center, size = self:_keySpot(lane)
@@ -1069,7 +962,7 @@ function NoteHighway.render(self: NoteHighway, notes: { Note }, beatLines: { Bea
 		shown += 1
 
 		local existing: Frame? = self.beatPool[shown]
-		local frame: Frame = if existing ~= nil then existing else self:_buildBeatLine()
+		local frame: Frame = existing or FusionTemplate.copy(self.scope, parts.beatLine, { Parent = parts.layer })
 		self.beatPool[shown] = frame
 
 		local base = if line.strong then BAR_LINE_TRANSPARENCY else BEAT_LINE_TRANSPARENCY
@@ -1093,7 +986,7 @@ function NoteHighway.render(self: NoteHighway, notes: { Note }, beatLines: { Bea
 		shown += 1
 
 		local existing: Frame? = self.notePool[shown]
-		local frame: Frame = if existing ~= nil then existing else self:_buildNote()
+		local frame: Frame = existing or self:_buildNote(parts)
 		self.notePool[shown] = frame
 
 		local center, size = self:_keySpot(note.lane)
@@ -1218,6 +1111,11 @@ function NoteHighway.splash(self: NoteHighway, lane: number, grade: string?)
 
 		self:_emit(now, center, travel, piece, color, SPLASH_SECONDS)
 	end
+end
+
+function NoteHighway.Destroy(self: NoteHighway)
+	self:_restoreArt()
+	Fusion.doCleanup(self.scope)
 end
 
 return NoteHighway

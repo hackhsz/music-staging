@@ -1,31 +1,23 @@
 --!strict
--- Drives the authored in-run HUD from the place, in place of the code-built RunHud.
---
--- It presents the same surface RunController already calls, so HUDController
--- swaps between them with one flag. Every readout goes through HudBinder, so
--- nothing here knows an instance name and the art can be renamed or reparented
--- freely.
---
--- Where the place has not authored an element the method is a no-op rather than
--- an error: the contract reports those once at startup and a half-built HUD
--- should still run rather than take the game down.
-
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Client = ReplicatedStorage:WaitForChild("Client")
+local Fusion = require(Shared.Packages.Fusion)
+local Signal = require(Shared.Utility.Signal)
+local TickClock = require(Shared.Utility.TickClock)
 local HighwayLanes = require(Shared:WaitForChild("Gameplay"):WaitForChild("HighwayLanes"))
+local FusionTemplate = require(script.FusionTemplate)
+local HudBinder = require(script.HudBinder)
+local Values = require(script.Values)
 local TextStyles = require(Client.Interface.Utils.TextStyles)
-local HudBinder = require(script.Parent.HudBinder)
 local PadHud = require(Client.Interface.Canvases.HUD.Run.Pad.PadHud)
 local TweenSlots = require(Client.Interface.Utils.TweenSlots)
 local UiKit = require(Client.Interface.Utils.UiKit)
 
-local RUN_FRAME = "HUD"
--- The ability cards; AbilityBar shows and hides them, so the HUD's own
--- show-everything and hide-on-pad passes leave them alone.
-local ABILITY_FRAME = "HudFrame"
+local peek = Fusion.peek
+
 local GRADE_CLEAR_SECONDS = 0.5
 
 local SCALE_NAME = "HudScale"
@@ -75,20 +67,13 @@ local HIGHWAY_KEYS_SCALE = 1.35
 -- the floor clear and has its own pause button.
 local PAD_GRADE_PUNCH = 1.3
 local PAD_COUNTDOWN_PUNCH = 1.4
--- The multiplier and the shield ride on the combo burst, so they move with it.
+-- The multiplier and shield badges ride on the combo burst, authored in its panel, and
+-- carry this so the combo's colours leave them alone.
 local BADGE_ATTRIBUTE = "ComboBadge"
-local BADGE_SIZE = UDim2.fromScale(0.42, 0.17)
-local BADGE_FILL = Color3.fromRGB(24, 10, 40)
 local BADGE_POP = 1.6
 local BADGE_POP_SECONDS = 0.3
-local MULTIPLIER_BADGE = "ComboMultiplier"
-local MULTIPLIER_POSITION = UDim2.fromScale(0.82, 0.88)
-local MULTIPLIER_COLOR = Color3.fromRGB(255, 214, 90)
-local SHIELD_BADGE = "ComboShield"
-local SHIELD_POSITION = UDim2.fromScale(0.82, 0.1)
 local SHIELD_COLOR = Color3.fromRGB(90, 220, 255)
 -- A combo break or a shield save takes the combo's place for a moment.
-local CALLOUT_SIZE = UDim2.fromScale(0.27, 0.18)
 local CALLOUT_FILL_TRANSPARENCY = 0.2
 local CALLOUT_POP_FROM = 0.4
 local CALLOUT_POP_SECONDS = 0.25
@@ -107,23 +92,16 @@ local REASON_TEXT: { [string]: string } = {
 	not_on_tile = "OFF THE TILE",
 	no_clap = "NO CLAP",
 	missed_run = "MISSED RUN",
-	dodged = "DODGED!",
-	stood_early = "EARLY - LAND ON THE BEAT",
 }
 local MILESTONE_BIG_COMBO = 100
 local MILESTONE_BIG_GROW = 0.5
 local MILESTONE_BIG_HOLD_SECONDS = 0.6
 local MILESTONE_TILT_DEGREES = 8
 local FLASH_FROM_TRANSPARENCY = 0.88
-local MILESTONE_POSITION = UDim2.fromScale(0.5, 0.3)
-local MILESTONE_SIZE = UDim2.fromScale(0.6, 0.12)
 local MILESTONE_POP_FROM = 0.3
 local MILESTONE_POP_SECONDS = 0.25
 local MILESTONE_HOLD_SECONDS = 0.9
 local MILESTONE_OUT_SECONDS = 0.3
-local MILESTONE_TOP = Color3.fromRGB(255, 250, 170)
-local MILESTONE_BOTTOM = Color3.fromRGB(255, 150, 40)
-local MILESTONE_STROKE = Color3.fromRGB(110, 20, 90)
 local FLASH_SECONDS = 0.25
 -- The highway HUD moves with the music the way Friday Night Funkin's does,
 -- using FNF's own numbers (PlayState, HealthIcon, PopUpStuff). Its pixel
@@ -184,9 +162,13 @@ local HIGHWAY_GRADE_NAMES: { [string]: string } = {
 local COMBO_SHAKE = "comboShake"
 local KEPT_AFTER_RUN = { "ScoreValue", "SongTitle" }
 
+type Scope = Fusion.Scope<typeof(Fusion)>
+
 type Fields = {
+	scope: Scope,
+	values: Values.Values,
+	nodes: FusionTemplate.Nodes,
 	binder: HudBinder.HudBinder,
-	screen: ScreenGui?,
 	runFrame: GuiObject?,
 	gradeToken: number,
 	comboToken: number,
@@ -198,12 +180,7 @@ type Fields = {
 	lifeLow: boolean,
 	keysRestore: { size: UDim2, anchor: Vector2, home: UDim2 }?,
 	comboHome: UDim2?,
-	highwayGrades: boolean,
-	padActive: boolean,
 	pad: PadHud.PadHud?,
-	songTitle: string,
-	songDifficulty: string,
-	flash: Frame?,
 	zoom: UIScale?,
 	hudZoom: number,
 	lastBeat: number,
@@ -214,30 +191,20 @@ type Fields = {
 	gradeSpin: number,
 	comboTier: number,
 	feverEndsAt: number,
-	milestone: TextLabel?,
 	milestoneToken: number,
-	shownMultiplier: number,
-	shownShield: boolean,
-	callout: Frame?,
+	milestoneHome: { position: UDim2, size: UDim2 }?,
 	calloutToken: number,
 	styled: { [TextLabel]: { strokeTransparency: number, uiStroke: UIStroke?, strokeColor: Color3?, strokeThickness: number? } },
+	Paused: Signal.Signal<>,
 }
 
+-- The run HUD off the pad, the Derail layer's HUD frame, and the surface RunController calls for
+-- every run: on the pad it hands the run to PadHud's top block. A role the place has not tagged
+-- is skipped, so a half-built HUD still runs.
 local AuthoredRunHud = {}
 AuthoredRunHud.__index = AuthoredRunHud
 
 export type AuthoredRunHud = typeof(setmetatable({} :: Fields, AuthoredRunHud))
-
-local function comma(value: number): string
-	local out = tostring(math.floor(value))
-	local count
-
-	repeat
-		out, count = string.gsub(out, "^(-?%d+)(%d%d%d)", "%1,%2")
-	until count == 0
-
-	return out
-end
 
 local function slideOffset(home: UDim2): UDim2
 	if home.Y.Scale < TOP_ROW then
@@ -254,26 +221,35 @@ end
 -- screen is the Derail layer (the run HUD off the pad, and the results); padGui is the
 -- PadHud layer, which draws the run on the pad.
 function AuthoredRunHud.new(screen: ScreenGui?, padGui: ScreenGui?): AuthoredRunHud
-	local runFrame = nil
-
-	if screen ~= nil then
-		-- The authored screen ships with every frame hidden; the run HUD is the
-		-- only one this drives, so the others stay as the place left them.
-		local frame = screen:FindFirstChild(RUN_FRAME)
-
-		if frame ~= nil and frame:IsA("GuiObject") then
-			runFrame = frame
-		end
-	else
+	if screen == nil then
 		warn("[AuthoredRunHud] no Derail layer; the run HUD will not draw")
 	end
 
 	local binder = HudBinder.new(if screen ~= nil then screen else Players.LocalPlayer:WaitForChild("PlayerGui"))
 	binder:logReport()
 
+	local pad = if padGui ~= nil
+		then PadHud.new(padGui, {
+			grades = GRADE_STYLES,
+			comboTiers = COMBO_TIERS,
+			shield = SHIELD_STYLE,
+			plain = COUNTDOWN_STYLE,
+		})
+		else nil
+	local scope = Fusion.scoped(Fusion)
+	local values = Values.new(scope, pad ~= nil)
+	local paused = Signal.new()
+	local nodes = FusionTemplate.Hud(scope, screen, binder, values, {
+		OnPause = function()
+			paused:Fire()
+		end,
+	})
+	local runFrame = nodes.runFrame
 	local fields: Fields = {
+		scope = scope,
+		values = values,
+		nodes = nodes,
 		binder = binder,
-		screen = screen :: ScreenGui?,
 		runFrame = runFrame,
 		gradeToken = 0,
 		comboToken = 0,
@@ -285,12 +261,7 @@ function AuthoredRunHud.new(screen: ScreenGui?, padGui: ScreenGui?): AuthoredRun
 		lifeLow = false,
 		keysRestore = nil,
 		comboHome = nil,
-		highwayGrades = false,
-		padActive = false,
-		pad = nil,
-		songTitle = "",
-		songDifficulty = "",
-		flash = nil,
+		pad = pad,
 		zoom = nil,
 		hudZoom = 1,
 		lastBeat = -1,
@@ -301,23 +272,19 @@ function AuthoredRunHud.new(screen: ScreenGui?, padGui: ScreenGui?): AuthoredRun
 		gradeSpin = 0,
 		comboTier = 0,
 		feverEndsAt = 0,
-		milestone = nil,
 		milestoneToken = 0,
-		shownMultiplier = 1,
-		shownShield = false,
-		callout = nil,
+		milestoneHome = if nodes.milestone ~= nil
+			then { position = nodes.milestone.Position, size = nodes.milestone.Size }
+			else nil,
 		calloutToken = 0,
 		styled = {},
+		Paused = paused,
 	}
 	local self = setmetatable(fields, AuthoredRunHud)
 
-	if runFrame ~= nil then
-		for _, child in runFrame:GetChildren() do
-			if child:IsA("GuiObject") and child.Name ~= ABILITY_FRAME then
-				self.homes[child] = child.Position
-				self.tilts[child] = child.Rotation
-			end
-		end
+	for _, panel in nodes.panels do
+		self.homes[panel] = panel.Position
+		self.tilts[panel] = panel.Rotation
 	end
 
 	-- The HUD zooms from its middle, so it is centred rather than pinned at the
@@ -328,26 +295,23 @@ function AuthoredRunHud.new(screen: ScreenGui?, padGui: ScreenGui?): AuthoredRun
 		self.zoom = UiKit.create("UIScale", { Name = GROOVE_NAME }, runFrame)
 	end
 
-	if padGui ~= nil then
-		self.pad = PadHud.new(padGui, {
-			grades = GRADE_STYLES,
-			comboTiers = COMBO_TIERS,
-			shield = SHIELD_STYLE,
-			plain = COUNTDOWN_STYLE,
-		})
-	end
-
-	self.scoreCounter.Changed:Connect(function(value: number)
-		self.binder:setText("ScoreValue", comma(value))
+	table.insert(scope, self.scoreCounter)
+	table.insert(scope, self.scoreCounter.Changed:Connect(function(value: number)
+		self.values.Score:set(value)
 
 		if self.pad ~= nil then
-			self.pad:setScore(comma(value))
+			self.pad:setScore(Values.comma(value))
 		end
-	end)
+	end))
 
 	self:setIdle(true)
 
 	return self
+end
+
+-- The pad's top block while the pad is the run's layout.
+function AuthoredRunHud._activePad(self: AuthoredRunHud): PadHud.PadHud?
+	return if peek(self.values.PadActive) then self.pad else nil
 end
 
 -- Only for elements no layout positions: a UIScale changes the size a layout
@@ -430,9 +394,10 @@ function AuthoredRunHud._resetMotion(self: AuthoredRunHud)
 end
 
 function AuthoredRunHud._hideBanner(self: AuthoredRunHud)
-	self.binder:setText("JudgementText", "")
-	self.binder:setText("TimingDelta", "")
-	self.binder:setVisible("JudgementGroup", false)
+	local values = self.values
+	values.Judgement:set("")
+	values.Timing:set("")
+	values.JudgementShown:set(false)
 end
 
 function AuthoredRunHud._popBanner(self: AuthoredRunHud, from: number?)
@@ -442,7 +407,7 @@ function AuthoredRunHud._popBanner(self: AuthoredRunHud, from: number?)
 		return
 	end
 
-	self.binder:setVisible("JudgementGroup", true)
+	self.values.JudgementShown:set(true)
 
 	local scale = self:_scaleOf(banner)
 	scale.Scale = from or BANNER_POP_FROM
@@ -471,32 +436,25 @@ function AuthoredRunHud._dropBanner(self: AuthoredRunHud, token: number)
 end
 
 function AuthoredRunHud.setIdle(self: AuthoredRunHud, idle: boolean)
-	local visible = not idle
-	local runFrame = self.runFrame
+	local values = self.values
 
 	if idle then
 		self:_resetMotion()
-	elseif runFrame ~= nil and runFrame.Visible then
+	elseif not peek(values.Idle) then
 		return
 	end
 
-	if runFrame ~= nil then
-		runFrame.Visible = visible
-	end
-
-	self.binder:setVisible("ScoreGroup", visible)
-	self.binder:setVisible("LifeGroup", visible)
-	self.binder:setVisible("ProgressGroup", visible and not self:_songBarShown())
-	self.binder:setVisible("NewRecord", false)
+	values.Idle:set(idle)
+	values.NewRecord:set(false)
 	self.gradeToken += 1
 	self:_hideBanner()
 
 	if idle then
-		self.binder:setVisible("ComboGroup", false)
+		values.ComboShown:set(false)
 		self.shownCombo = 0
 	end
 
-	self:_hideAuthoredOnPad()
+	self:_showPad()
 
 	-- The pad HUD only belongs to a run; padActive outlives it until the next one.
 	if idle and self.pad ~= nil then
@@ -514,7 +472,7 @@ function AuthoredRunHud.setRunActive(self: AuthoredRunHud, active: boolean)
 		self:_breakComboNow()
 		self.gradeToken += 1
 		self:_hideBanner()
-		self.binder:setVisible("NewRecord", false)
+		self.values.NewRecord:set(false)
 		self:setComboExtras(1, false)
 		self:_hideCallout()
 
@@ -539,16 +497,18 @@ function AuthoredRunHud.setRunActive(self: AuthoredRunHud, active: boolean)
 			)
 		end
 
-		self:_hideAuthoredOnPad()
+		self:_showPad()
 
 		return
 	end
 
 	self:_stopGroove()
 
-	if self.pad ~= nil and self.padActive then
-		self.pad:reset()
-		self.pad:setVisible(false)
+	local pad = self:_activePad()
+
+	if pad ~= nil then
+		pad:reset()
+		pad:setVisible(false)
 	end
 
 	local keep: { [GuiObject]: boolean } = {}
@@ -580,10 +540,7 @@ end
 
 -- The highway's lane keys, left to right, or none unless all are authored.
 function AuthoredRunHud.abilityFrame(self: AuthoredRunHud): GuiObject?
-	local runFrame = self.runFrame
-	local frame = if runFrame ~= nil then runFrame:FindFirstChild(ABILITY_FRAME) else nil
-
-	return if frame ~= nil and frame:IsA("GuiObject") then frame else nil
+	return self.nodes.abilityFrame
 end
 
 -- "Desktop" or "PhoneLandscape": the pad layout on screen, or nil without the pad HUD.
@@ -594,9 +551,10 @@ end
 -- An ability going off: its name called out where the grade line or callout sits.
 function AuthoredRunHud.showAbility(self: AuthoredRunHud, title: string, detail: string?, color: Color3)
 	local style: TextStyle = { top = color:Lerp(Color3.new(1, 1, 1), 0.55), bottom = color, stroke = Color3.fromRGB(20, 12, 40) }
+	local pad = self:_activePad()
 
-	if self.padActive and self.pad ~= nil then
-		self.pad:showLine(title, detail, style, 1.4, 1)
+	if pad ~= nil then
+		pad:showLine(title, detail, style, 1.4, 1)
 	else
 		self:_showCallout(title, detail, style)
 	end
@@ -801,9 +759,10 @@ end
 -- the song is (PlaybackLoudness).
 function AuthoredRunHud.groove(self: AuthoredRunHud, beat: number, loudness: number?)
 	local now = os.clock()
+	local pad = self:_activePad()
 
-	if self.padActive and self.pad ~= nil then
-		self.pad:groove(beat, now < self.feverEndsAt, loudness or 0)
+	if pad ~= nil then
+		pad:groove(beat, now < self.feverEndsAt, loudness or 0)
 		return
 	end
 
@@ -857,7 +816,7 @@ function AuthoredRunHud.groove(self: AuthoredRunHud, beat: number, loudness: num
 	local banner = self:_topLevel(self:_banner())
 	local gradeAt = self.gradeAt
 
-	if banner ~= nil and gradeAt ~= nil and self.highwayGrades then
+	if banner ~= nil and gradeAt ~= nil and peek(self.values.HighwayActive) then
 		local t = now - gradeAt
 		local rise = -GRADE_RISE * t + 0.5 * GRADE_GRAVITY * t * t
 
@@ -896,56 +855,42 @@ function AuthoredRunHud._stopGroove(self: AuthoredRunHud)
 end
 
 function AuthoredRunHud._songBarShown(self: AuthoredRunHud): boolean
-	return self.highwayGrades or self.padActive
+	return peek(self.values.SongBarShown)
 end
 
 local function grown(size: UDim2, factor: number): UDim2
 	return UDim2.new(size.X.Scale * factor, size.X.Offset * factor, size.Y.Scale * factor, size.Y.Offset * factor)
 end
 
--- Every authored panel gives way to the pad's top block. Run after anything
--- that shows an authored role, since those calls do not know about the pad.
-function AuthoredRunHud._hideAuthoredOnPad(self: AuthoredRunHud)
+-- The pad's top block shows while the pad is the run's layout; the authored panels give way to it.
+function AuthoredRunHud._showPad(self: AuthoredRunHud)
 	if self.pad ~= nil then
-		self.pad:setVisible(self.padActive)
-	end
-
-	if not self.padActive or self.pad == nil then
-		return
-	end
-
-	for panel in self.homes do
-		panel.Visible = false
+		self.pad:setVisible(peek(self.values.PadActive))
 	end
 end
 
+-- Off the pad the combo comes back as it stood, and the banner and record start clear.
 function AuthoredRunHud._restoreAuthored(self: AuthoredRunHud)
-	for panel in self.homes do
-		panel.Visible = true
-	end
-
 	self:_hideBanner()
-	self.binder:setVisible("ComboGroup", self.shownCombo > 0)
-	self.binder:setVisible("NewRecord", false)
-	self.binder:setVisible("HighwayGroup", self.highwayGrades)
-	self.binder:setVisible("ProgressGroup", not self:_songBarShown())
+	self.values.ComboShown:set(self.shownCombo > 0)
+	self.values.NewRecord:set(false)
 end
 
 function AuthoredRunHud.setPadActive(self: AuthoredRunHud, active: boolean)
-	local was = self.padActive
-	self.padActive = active
-	self.binder:setVisible("ProgressGroup", not self:_songBarShown())
+	local values = self.values
+	local was = peek(values.PadActive)
+	values.PadActive:set(active)
 	self:_hideCallout()
 	self:_hideMilestone()
 
 	if active then
 		if self.pad ~= nil then
-			self.pad:setSong(self.songTitle, self.songDifficulty)
+			self.pad:setSong(peek(values.SongTitle) or "", peek(values.SongDifficulty) or "")
 		end
 
-		self:_hideAuthoredOnPad()
+		self:_showPad()
 	elseif was then
-		self:_hideAuthoredOnPad()
+		self:_showPad()
 		self:_restoreAuthored()
 	end
 end
@@ -983,9 +928,7 @@ function AuthoredRunHud.padLineSpot(self: AuthoredRunHud, origin: Vector2): (num
 end
 
 function AuthoredRunHud.setHighwayActive(self: AuthoredRunHud, active: boolean)
-	self.binder:setVisible("HighwayGroup", active)
-	self.highwayGrades = active
-	self.binder:setVisible("ProgressGroup", not self:_songBarShown())
+	self.values.HighwayActive:set(active)
 	self:_sizeKeys(active)
 	self:_moveCombo(active)
 
@@ -1027,23 +970,22 @@ function AuthoredRunHud._moveCombo(self: AuthoredRunHud, active: boolean)
 end
 
 function AuthoredRunHud.setSong(self: AuthoredRunHud, title: string?, artist: string?, difficulty: string?)
-	self.songTitle = title or self.songTitle
-	self.songDifficulty = difficulty or self.songDifficulty
-
-	if self.pad ~= nil then
-		self.pad:setSong(self.songTitle, self.songDifficulty)
-	end
+	local values = self.values
 
 	if title ~= nil then
-		self.binder:setText("SongTitle", string.upper(title))
+		values.SongTitle:set(title)
 	end
 
 	if artist ~= nil then
-		self.binder:setText("SongArtist", artist)
+		values.SongArtist:set(artist)
 	end
 
 	if difficulty ~= nil then
-		self.binder:setText("SongDifficulty", string.upper(difficulty))
+		values.SongDifficulty:set(difficulty)
+	end
+
+	if self.pad ~= nil then
+		self.pad:setSong(peek(values.SongTitle) or "", peek(values.SongDifficulty) or "")
 	end
 end
 
@@ -1053,7 +995,7 @@ function AuthoredRunHud._countScore(self: AuthoredRunHud, score: number)
 	if score <= counter.Value then
 		self.tweens:stop(counter)
 		counter.Value = score
-		self.binder:setText("ScoreValue", comma(score))
+		self.values.Score:set(score)
 		return
 	end
 
@@ -1068,12 +1010,13 @@ function AuthoredRunHud._bumpCombo(self: AuthoredRunHud, combo: number)
 
 	self.comboToken += 1
 	self.shownCombo = combo
-	self.binder:setText("ComboValue", tostring(combo))
+	self.values.Combo:set(combo)
 
 	if not self:_songBarShown() and next(self.styled) ~= nil then
 		self:_unstyleText()
 	end
-	self.binder:setVisible("ComboGroup", true)
+
+	self.values.ComboShown:set(true)
 
 	if group == nil then
 		return
@@ -1093,8 +1036,8 @@ end
 function AuthoredRunHud._breakComboNow(self: AuthoredRunHud)
 	self.comboToken += 1
 	self.shownCombo = 0
-	self.binder:setText("ComboValue", "0")
-	self.binder:setVisible("ComboGroup", false)
+	self.values.Combo:set(0)
+	self.values.ComboShown:set(false)
 
 	if not self:_songBarShown() then
 		self:_unstyleText()
@@ -1162,18 +1105,22 @@ function AuthoredRunHud._breakCombo(self: AuthoredRunHud)
 end
 
 function AuthoredRunHud.showPredictedCombo(self: AuthoredRunHud, combo: number)
-	if self.padActive and self.pad ~= nil then
+	local pad = self:_activePad()
+
+	if pad ~= nil then
 		self.shownCombo = math.max(combo, 0)
-		self.pad:setCombo(combo)
+		pad:setCombo(combo)
 	end
 end
 
 function AuthoredRunHud.updateScore(self: AuthoredRunHud, score: number, combo: number, _hype: number?)
 	self:_countScore(score)
 
-	if self.padActive and self.pad ~= nil then
+	local pad = self:_activePad()
+
+	if pad ~= nil then
 		self.shownCombo = math.max(combo, 0)
-		self.pad:setCombo(combo)
+		pad:setCombo(combo)
 		return
 	end
 
@@ -1188,45 +1135,6 @@ function AuthoredRunHud.updateScore(self: AuthoredRunHud, score: number, combo: 
 	end
 end
 
-function AuthoredRunHud._badge(self: AuthoredRunHud, name: string, position: UDim2, color: Color3): TextLabel?
-	local panel = self:_group("ComboGroup")
-
-	if panel == nil then
-		return nil
-	end
-
-	local existing = panel:FindFirstChild(name)
-
-	if existing ~= nil and existing:IsA("TextLabel") then
-		return existing
-	end
-
-	local badge: TextLabel = UiKit.create("TextLabel", {
-		Name = name,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = position,
-		Size = BADGE_SIZE,
-		BackgroundColor3 = BADGE_FILL,
-		BackgroundTransparency = 0.1,
-		FontFace = UiKit.FontFace,
-		TextScaled = true,
-		TextColor3 = color,
-		Visible = false,
-		ZIndex = 8,
-	}, panel)
-	badge:SetAttribute(BADGE_ATTRIBUTE, true)
-	UiKit.create("UICorner", { CornerRadius = UDim.new(0.45, 0) }, badge)
-	UiKit.create("UIStroke", { Color = color, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, badge)
-	UiKit.create("UIPadding", {
-		PaddingLeft = UDim.new(0.1, 0),
-		PaddingRight = UDim.new(0.1, 0),
-		PaddingTop = UDim.new(0.12, 0),
-		PaddingBottom = UDim.new(0.12, 0),
-	}, badge)
-
-	return badge
-end
-
 function AuthoredRunHud._popBadge(self: AuthoredRunHud, badge: GuiObject)
 	local scale = self:_scaleOf(badge)
 	scale.Scale = BADGE_POP
@@ -1236,117 +1144,59 @@ end
 -- The score multiplier the streak has earned and whether the combo shield is
 -- charged, both straight from the server's verdict.
 function AuthoredRunHud.setComboExtras(self: AuthoredRunHud, multiplier: number, shieldReady: boolean)
+	local values = self.values
+	local nodes = self.nodes
+	local shownMultiplier = peek(values.Multiplier)
+	local shownShield = peek(values.ShieldReady)
+
 	if self.pad ~= nil then
 		self.pad:setExtras(multiplier, shieldReady)
 	end
 
-	local badge = self:_badge(MULTIPLIER_BADGE, MULTIPLIER_POSITION, MULTIPLIER_COLOR)
+	values.Multiplier:set(multiplier)
+	values.ShieldReady:set(shieldReady)
 
-	if badge ~= nil then
-		badge.Text = "x" .. tostring(multiplier)
-		badge.Visible = multiplier > 1
-
-		if multiplier > self.shownMultiplier then
-			self:_popBadge(badge)
-		end
+	if nodes.multiplier ~= nil and multiplier > shownMultiplier then
+		self:_popBadge(nodes.multiplier)
 	end
 
-	local shield = self:_badge(SHIELD_BADGE, SHIELD_POSITION, SHIELD_COLOR)
-
-	if shield ~= nil then
-		shield.Text = "SHIELD"
-		shield.Visible = shieldReady
-
-		if shieldReady and not self.shownShield then
-			self:_popBadge(shield)
-		end
+	if nodes.shield ~= nil and shieldReady and not shownShield then
+		self:_popBadge(nodes.shield)
 	end
-
-	self.shownMultiplier = multiplier
-	self.shownShield = shieldReady
-end
-
-function AuthoredRunHud._calloutFrame(self: AuthoredRunHud): Frame?
-	local runFrame = self.runFrame
-
-	if self.callout ~= nil or runFrame == nil then
-		return self.callout
-	end
-
-	local frame: Frame = UiKit.create("Frame", {
-		Name = "ComboCallout",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Size = CALLOUT_SIZE,
-		BackgroundColor3 = BADGE_FILL,
-		BackgroundTransparency = 1,
-		Visible = false,
-		ZIndex = 9,
-	}, runFrame)
-	UiKit.create("UICorner", { CornerRadius = UDim.new(0.2, 0) }, frame)
-	UiKit.create("UIPadding", {
-		PaddingLeft = UDim.new(0.06, 0),
-		PaddingRight = UDim.new(0.06, 0),
-		PaddingTop = UDim.new(0.08, 0),
-		PaddingBottom = UDim.new(0.08, 0),
-	}, frame)
-
-	local rows: { { name: string, top: number, height: number } } = {
-		{ name = "Title", top = 0, height = 0.62 },
-		{ name = "Detail", top = 0.62, height = 0.38 },
-	}
-
-	for _, row in rows do
-		local label = UiKit.create("TextLabel", {
-			Name = row.name,
-			Position = UDim2.fromScale(0, row.top),
-			Size = UDim2.fromScale(1, row.height),
-			BackgroundTransparency = 1,
-			FontFace = UiKit.FontFace,
-			TextScaled = true,
-			ZIndex = 9,
-		}, frame)
-		UiKit.create("UIStroke", { Thickness = TEXT_STROKE_THICKNESS }, label)
-	end
-
-	self.callout = frame
-
-	return frame
 end
 
 function AuthoredRunHud._hideCallout(self: AuthoredRunHud)
 	self.calloutToken += 1
 
-	if self.callout ~= nil then
-		self.callout.Visible = false
+	if self.nodes.callout ~= nil then
+		self.nodes.callout.Visible = false
 	end
 end
 
 function AuthoredRunHud._showCallout(self: AuthoredRunHud, title: string, detail: string?, style: TextStyle)
-	local frame = self:_calloutFrame()
+	local nodes = self.nodes
+	local frame, titleLabel, detailLabel = nodes.callout, nodes.calloutTitle, nodes.calloutDetail
 
-	if frame == nil then
+	if frame == nil or titleLabel == nil or detailLabel == nil then
 		return
 	end
 
 	local panel = self:_group("ComboGroup")
-	local labels: { TextLabel } = {}
+	local labels: { TextLabel } = { titleLabel, detailLabel }
 
-	for _, name in { "Title", "Detail" } do
-		local label = frame:FindFirstChild(name) :: TextLabel
+	for _, label in labels do
 		local stroke = label:FindFirstChildOfClass("UIStroke")
 		label.TextTransparency = 0
-		label.TextColor3 = if name == "Title" then style.top else Color3.new(1, 1, 1)
+		label.TextColor3 = if label == titleLabel then style.top else Color3.new(1, 1, 1)
 
 		if stroke ~= nil then
 			stroke.Color = style.stroke
 			stroke.Transparency = 0
 		end
-
-		table.insert(labels, label)
 	end
 
-	labels[1].Text = title
-	labels[2].Text = detail or ""
+	titleLabel.Text = title
+	detailLabel.Text = detail or ""
 	frame.Position = if panel ~= nil then self.homes[panel] or panel.Position else HIGHWAY_COMBO_POSITION
 	frame.BackgroundTransparency = CALLOUT_FILL_TRANSPARENCY
 	frame.Visible = true
@@ -1358,7 +1208,7 @@ function AuthoredRunHud._showCallout(self: AuthoredRunHud, title: string, detail
 	self.calloutToken += 1
 	local token = self.calloutToken
 
-	task.delay(CALLOUT_POP_SECONDS + CALLOUT_HOLD_SECONDS, function()
+	TickClock.Delay(CALLOUT_POP_SECONDS + CALLOUT_HOLD_SECONDS, function()
 		if self.calloutToken ~= token then
 			return
 		end
@@ -1375,7 +1225,7 @@ function AuthoredRunHud._showCallout(self: AuthoredRunHud, title: string, detail
 			end
 		end
 
-		task.delay(CALLOUT_OUT_SECONDS, function()
+		TickClock.Delay(CALLOUT_OUT_SECONDS, function()
 			if self.calloutToken == token then
 				frame.Visible = false
 			end
@@ -1385,8 +1235,10 @@ end
 
 -- The combo shield caught a miss: the streak is kept and the shield is spent.
 function AuthoredRunHud.showShieldSave(self: AuthoredRunHud, _combo: number)
-	if self.padActive and self.pad ~= nil then
-		self.pad:showShieldSave()
+	local pad = self:_activePad()
+
+	if pad ~= nil then
+		pad:showShieldSave()
 		return
 	end
 
@@ -1469,9 +1321,10 @@ end
 function AuthoredRunHud.showGrade(self: AuthoredRunHud, grade: string, deltaMs: number?, reason: string?)
 	local delta = timingDetail(grade, deltaMs, reason)
 	local style = GRADE_STYLES[grade]
+	local pad = self:_activePad()
 
-	if self.padActive and self.pad ~= nil then
-		self.pad:showGrade(string.upper(grade), delta, style or COUNTDOWN_STYLE, PAD_GRADE_PUNCH)
+	if pad ~= nil then
+		pad:showGrade(string.upper(grade), delta, style or COUNTDOWN_STYLE, PAD_GRADE_PUNCH)
 		return
 	end
 
@@ -1479,8 +1332,8 @@ function AuthoredRunHud.showGrade(self: AuthoredRunHud, grade: string, deltaMs: 
 	local spin = if grade == "Miss" or grade == "Bad" then MISS_SPIN_DEGREES else GRADE_SPIN_DEGREES
 	self.gradeSpin = (math.random() * 2 - 1) * spin
 
-	local name = if self.highwayGrades then HIGHWAY_GRADE_NAMES[grade] else nil
-	self.binder:setText("JudgementText", name or (string.upper(grade) .. "!"))
+	local name = if peek(self.values.HighwayActive) then HIGHWAY_GRADE_NAMES[grade] else nil
+	self.values.Judgement:set(name or (string.upper(grade) .. "!"))
 
 	local judgement = self.binder:get("JudgementText")
 
@@ -1488,14 +1341,14 @@ function AuthoredRunHud.showGrade(self: AuthoredRunHud, grade: string, deltaMs: 
 		self:_styleText(judgement, style)
 	end
 
-	self.binder:setText("TimingDelta", delta)
+	self.values.Timing:set(delta)
 	self:_popBanner(GRADE_PUNCH[grade])
 
 	-- The spec gives a judgement half a second before it has to be gone.
 	self.gradeToken += 1
 	local token = self.gradeToken
 
-	task.delay(GRADE_CLEAR_SECONDS, function()
+	TickClock.Delay(GRADE_CLEAR_SECONDS, function()
 		if self.gradeToken == token then
 			self:_dropBanner(token)
 		end
@@ -1503,8 +1356,10 @@ function AuthoredRunHud.showGrade(self: AuthoredRunHud, grade: string, deltaMs: 
 end
 
 function AuthoredRunHud.showComboBreak(self: AuthoredRunHud, lostCombo: number, reason: string?)
-	if self.padActive and self.pad ~= nil then
-		self.pad:showComboBreak(lostCombo, if reason ~= nil then REASON_TEXT[reason] else nil)
+	local pad = self:_activePad()
+
+	if pad ~= nil then
+		pad:showComboBreak(lostCombo, if reason ~= nil then REASON_TEXT[reason] else nil)
 		return
 	end
 
@@ -1518,9 +1373,9 @@ end
 -- The count-in borrows the judgement slot, which is idle until the first beat,
 -- rather than needing its own authored element.
 function AuthoredRunHud.showCountdown(self: AuthoredRunHud, value: any)
-	local pad = self.pad
+	local pad = self:_activePad()
 
-	if self.padActive and pad ~= nil then
+	if pad ~= nil then
 		if value == nil or value == "" then
 			pad:clearLine()
 		else
@@ -1537,8 +1392,8 @@ function AuthoredRunHud.showCountdown(self: AuthoredRunHud, value: any)
 		return
 	end
 
-	self.binder:setText("JudgementText", string.upper(tostring(value)))
-	self.binder:setText("TimingDelta", "")
+	self.values.Judgement:set(string.upper(tostring(value)))
+	self.values.Timing:set("")
 	self:_popBanner()
 end
 
@@ -1548,35 +1403,23 @@ function AuthoredRunHud.showFinal(self: AuthoredRunHud, summary: any)
 	end
 
 	self:_countScore(summary.score or 0)
-	self.binder:setVisible("NewRecord", summary.newBest == true)
+	self.values.NewRecord:set(summary.newBest == true)
 end
 
 function AuthoredRunHud.setPhotoMode(self: AuthoredRunHud, active: boolean)
-	if self.runFrame ~= nil then
-		self.runFrame.Visible = not active
-	end
+	self.values.Photo:set(active)
 end
 
--- Whether the place has a pause button to bind; the code-built one stands in
--- when it has not.
+-- Whether the place has a pause button tagged in the HUD; the GameHud's own stands in when it has not.
 function AuthoredRunHud.bindPause(self: AuthoredRunHud, callback: () -> ()): boolean
 	if self.pad ~= nil then
 		self.pad:bindPause(callback)
 	end
 
-	return #self.binder:onActivated("PauseButton", callback) > 0
+	self.Paused:Connect(callback)
+
+	return self.nodes.pauseButtons > 0
 end
-
-function AuthoredRunHud.refresh(self: AuthoredRunHud)
-	self.binder:refresh()
-end
-
--- Not authored yet. Kept so the controllers can call the same surface on either
--- HUD; each one lights up the moment its element exists and is tagged.
-
-function AuthoredRunHud.setProgressText(_self: AuthoredRunHud, _text: string?) end
-
-function AuthoredRunHud.updatePerformanceGoal(_self: AuthoredRunHud, _score: number, _goal: any?) end
 
 -- Fever drives the groove: the whole HUD kicks on every beat, not every bar.
 function AuthoredRunHud.updateFever(self: AuthoredRunHud, fever: any?)
@@ -1584,64 +1427,40 @@ function AuthoredRunHud.updateFever(self: AuthoredRunHud, fever: any?)
 	self.feverEndsAt = if active then os.clock() + (tonumber((fever :: any).remainingSeconds) or 0) else 0
 end
 
-function AuthoredRunHud._milestoneLabel(self: AuthoredRunHud, screen: ScreenGui): TextLabel
-	local existing = self.milestone
-
-	if existing ~= nil then
-		return existing
-	end
-
-	local label: TextLabel = UiKit.create("TextLabel", {
-		Name = "ComboMilestone",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = MILESTONE_POSITION,
-		Size = MILESTONE_SIZE,
-		BackgroundTransparency = 1,
-		FontFace = UiKit.FontFace,
-		TextScaled = true,
-		TextColor3 = Color3.new(1, 1, 1),
-		Visible = false,
-		ZIndex = 11,
-	}, screen)
-	UiKit.create("UIGradient", { Rotation = 90, Color = ColorSequence.new(MILESTONE_TOP, MILESTONE_BOTTOM) }, label)
-	UiKit.create("UIStroke", { Color = MILESTONE_STROKE, Thickness = TEXT_STROKE_THICKNESS }, label)
-	self.milestone = label
-
-	return label
-end
-
 function AuthoredRunHud._hideMilestone(self: AuthoredRunHud)
 	self.milestoneToken += 1
 
-	if self.milestone ~= nil then
-		self.milestone.Visible = false
+	if self.nodes.milestone ~= nil then
+		self.nodes.milestone.Visible = false
 	end
 end
 
 -- A call-out for a combo milestone, gone again before the next phrase: big in
 -- the highway, and on the pad the combo block itself swells and reads it.
 function AuthoredRunHud.showMilestone(self: AuthoredRunHud, text: string, combo: number?)
-	local screen = self.screen
+	local label = self.nodes.milestone
+	local pad = self:_activePad()
 
-	if self.padActive and self.pad ~= nil then
-		self.pad:showMilestone(text)
+	if pad ~= nil then
+		pad:showMilestone(text)
 		return
 	end
 
-	if screen == nil then
+	local home = self.milestoneHome
+
+	if label == nil or home == nil then
 		return
 	end
 
-	-- Bigger streaks get a bigger, longer call-out.
+	-- Bigger streaks get a bigger, longer call-out, grown from the size the art gives it.
 	local weight = math.clamp((combo or 0) / MILESTONE_BIG_COMBO, 0, 1)
-	local label = self:_milestoneLabel(screen)
 	local scale = self:_scaleOf(label)
 	label.Text = text
 	label.TextTransparency = 0
 	label.Visible = true
 
-	label.Position = MILESTONE_POSITION
-	label.Size = grown(MILESTONE_SIZE, 1 + MILESTONE_BIG_GROW * weight)
+	label.Position = home.position
+	label.Size = grown(home.size, 1 + MILESTONE_BIG_GROW * weight)
 	label.Rotation = -MILESTONE_TILT_DEGREES * weight
 	scale.Scale = MILESTONE_POP_FROM
 	self.tweens:play(scale, TweenInfo.new(MILESTONE_POP_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
@@ -1652,7 +1471,7 @@ function AuthoredRunHud.showMilestone(self: AuthoredRunHud, text: string, combo:
 	self.milestoneToken += 1
 	local token = self.milestoneToken
 
-	task.delay(MILESTONE_POP_SECONDS + MILESTONE_HOLD_SECONDS + MILESTONE_BIG_HOLD_SECONDS * weight, function()
+	TickClock.Delay(MILESTONE_POP_SECONDS + MILESTONE_HOLD_SECONDS + MILESTONE_BIG_HOLD_SECONDS * weight, function()
 		if self.milestoneToken ~= token then
 			return
 		end
@@ -1668,24 +1487,26 @@ function AuthoredRunHud.showMilestone(self: AuthoredRunHud, text: string, combo:
 end
 
 function AuthoredRunHud.flashScreen(self: AuthoredRunHud, color: Color3?)
-	local screen = self.screen
+	local flash = self.nodes.flash
 
-	if screen == nil then
+	if flash == nil then
 		return
 	end
 
-	local flash: Frame = self.flash or UiKit.create("Frame", {
-		Name = "ScreenFlash",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Active = false,
-		ZIndex = 10,
-	}, screen)
-	self.flash = flash
 	flash.BackgroundColor3 = color or Color3.new(1, 1, 1)
 	flash.BackgroundTransparency = FLASH_FROM_TRANSPARENCY
 	self.tweens:play(flash, TweenInfo.new(FLASH_SECONDS), { BackgroundTransparency = 1 })
+end
+
+function AuthoredRunHud.Destroy(self: AuthoredRunHud)
+	self.tweens:cancelAll()
+	self.Paused:Destroy()
+
+	if self.pad ~= nil then
+		self.pad:Destroy()
+	end
+
+	Fusion.doCleanup(self.scope)
 end
 
 return AuthoredRunHud
