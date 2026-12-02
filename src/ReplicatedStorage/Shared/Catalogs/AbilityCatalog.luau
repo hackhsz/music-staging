@@ -36,6 +36,9 @@ export type Ability = {
 	-- How many verdicts it changes before it is spent; nil for no limit.
 	uses: number?,
 	amount: number?,
+	-- Kept but out of play: not offered, and dropped from a loadout. The pattern charts have
+	-- no red tiles, claps or poses for these to act on.
+	retired: boolean?,
 }
 
 local AbilityCatalog = {}
@@ -115,6 +118,7 @@ AbilityCatalog.Abilities = {
 		cost = 35,
 		cooldownSeconds = 25,
 		beats = 16,
+		retired = true,
 	},
 	{
 		id = "encore",
@@ -251,6 +255,7 @@ AbilityCatalog.Abilities = {
 		cost = 30,
 		cooldownSeconds = 25,
 		beats = 16,
+		retired = true,
 	},
 	{
 		id = "overdrive",
@@ -296,7 +301,9 @@ function AbilityCatalog.sanitizeLoadout(ids: any): { string }
 
 	if type(ids) == "table" then
 		for _, id in ids do
-			if #loadout < AbilityCatalog.Slots and type(id) == "string" and AbilityCatalog.get(id) ~= nil then
+			local ability = if type(id) == "string" then AbilityCatalog.get(id) else nil
+
+			if #loadout < AbilityCatalog.Slots and ability ~= nil and ability.retired ~= true then
 				if not table.find(loadout, id) then
 					table.insert(loadout, id)
 				end

@@ -1,0 +1,30 @@
+--!strict
+-- Written by scripts/chart-audio.py from i-dont-wait.mp3; its charts by scripts/chart-patterns.py.
+return {
+	id = "i-dont-wait",
+	title = "I Don't Wait",
+	artist = "DistroKid (Creator Store)",
+	bpm = 141,
+	offsetMs = 181.3,
+	durationSeconds = 162.16,
+	previewBeats = 1,
+	sections = {
+		{ beat = 0, energy = "calm" },
+		{ beat = 16, energy = "build" },
+		{ beat = 32, energy = "calm" },
+		{ beat = 48, energy = "build" },
+		{ beat = 64, energy = "calm" },
+		{ beat = 80, energy = "chorus" },
+		{ beat = 96, energy = "build" },
+		{ beat = 112, energy = "drop" },
+		{ beat = 144, energy = "build" },
+		{ beat = 160, energy = "chorus" },
+		{ beat = 192, energy = "build" },
+		{ beat = 208, energy = "drop" },
+		{ beat = 272, energy = "calm" },
+		{ beat = 288, energy = "build" },
+		{ beat = 304, energy = "calm" },
+		{ beat = 320, energy = "drop" },
+		{ beat = 352, energy = "calm" },
+	},
+}

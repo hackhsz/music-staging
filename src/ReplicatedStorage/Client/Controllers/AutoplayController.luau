@@ -31,6 +31,7 @@ type Fields = {
 	session: any,
 	index: number,
 	planned: { x: number, y: number }?,
+	visited: { [number]: boolean },
 }
 
 -- Presses what a perfect player would, through the same calls the keys make, so
@@ -50,6 +51,7 @@ function AutoplayController.new(deps: Deps): AutoplayController
 		session = nil,
 		index = 1,
 		planned = nil,
+		visited = {},
 	}
 
 	return setmetatable(fields, AutoplayController)
@@ -80,7 +82,10 @@ function AutoplayController._tick(self: AutoplayController, now: number)
 		self.session = session
 		self.index = 1
 		self.planned = self.deps.stepMover:getCoord()
+		table.clear(self.visited)
 	end
+
+	local sets = (run :: any).sets
 
 	local elapsed = session:getElapsed(now)
 	local stepSeconds = Timing.getStepSeconds(session.map.difficulty)
@@ -92,11 +97,16 @@ function AutoplayController._tick(self: AutoplayController, now: number)
 			break
 		end
 
-		local untilBeat = session:getStepTargetTime(step) - elapsed
+		local targetTime = session:getStepTargetTime(step)
+		local untilBeat = targetTime - elapsed
 
-		if SKIPPED[step.type] then
+		if SKIPPED[step.type] or sets:dropped(step, elapsed, targetTime) then
 			self.index += 1
 			continue
+		end
+
+		if not sets:plays(step) then
+			break
 		end
 
 		if untilBeat < -GIVE_UP_SECONDS then
@@ -126,6 +136,27 @@ function AutoplayController._tick(self: AutoplayController, now: number)
 		local planned = self.planned or standing
 
 		if planned == nil then
+			break
+		end
+
+		if step.type == "all" then
+			local tile = self:_shapeTile(step, standing, elapsed, targetTime)
+
+			if tile == nil then
+				self.index += 1
+				table.clear(self.visited)
+				continue
+			end
+
+			-- One hop at a time, each once the last has landed, so the step buffer never overflows.
+			if untilBeat <= 0 and standing ~= nil and Board.distance(standing, planned) == 0 then
+				self:_hopToward(planned, tile)
+			elseif untilBeat > 0 and Board.distance(planned, tile) > 0 then
+				if untilBeat <= (Board.distance(planned, tile) - 1) * (stepSeconds + HOP_SLACK) then
+					self:_hopToward(planned, tile)
+				end
+			end
+
 			break
 		end
 
@@ -160,6 +191,38 @@ function AutoplayController._tick(self: AutoplayController, now: number)
 
 		break
 	end
+end
+
+-- The next tile of a shape to clear, nearest first, or nil once every tile is stood on or
+-- its time is up.
+function AutoplayController._shapeTile(
+	self: AutoplayController,
+	step: any,
+	standing: { x: number, y: number }?,
+	elapsed: number,
+	targetTime: number
+): { x: number, y: number }?
+	if elapsed > targetTime + (tonumber(step.holdSeconds) or 0) then
+		return nil
+	end
+
+	local left = {}
+
+	for index, tile in step.zone or {} do
+		if standing ~= nil and elapsed >= targetTime and tile.x == standing.x and tile.y == standing.y then
+			self.visited[index] = true
+		end
+
+		if not self.visited[index] then
+			table.insert(left, tile)
+		end
+	end
+
+	if #left == 0 then
+		return nil
+	end
+
+	return Board.nearestTile(left, self.planned or standing or left[1])
 end
 
 function AutoplayController._hopToward(self: AutoplayController, from: { x: number, y: number }, to: { x: number, y: number })

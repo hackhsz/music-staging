@@ -1,0 +1,33 @@
+--!strict
+-- Written by scripts/chart-audio.py from under-the-starlight.mp3; its charts by scripts/chart-patterns.py.
+return {
+	id = "under-the-starlight",
+	title = "Under the Starlight",
+	artist = "DistroKid (Creator Store)",
+	bpm = 130,
+	offsetMs = 272,
+	durationSeconds = 217.04,
+	previewBeats = 1,
+	sections = {
+		{ beat = 0, energy = "calm" },
+		{ beat = 48, energy = "drop" },
+		{ beat = 64, energy = "calm" },
+		{ beat = 80, energy = "chorus" },
+		{ beat = 96, energy = "build" },
+		{ beat = 112, energy = "drop" },
+		{ beat = 160, energy = "calm" },
+		{ beat = 176, energy = "build" },
+		{ beat = 192, energy = "chorus" },
+		{ beat = 208, energy = "build" },
+		{ beat = 224, energy = "drop" },
+		{ beat = 240, energy = "build" },
+		{ beat = 256, energy = "calm" },
+		{ beat = 272, energy = "chorus" },
+		{ beat = 288, energy = "build" },
+		{ beat = 320, energy = "calm" },
+		{ beat = 336, energy = "build" },
+		{ beat = 352, energy = "drop" },
+		{ beat = 368, energy = "calm" },
+		{ beat = 400, energy = "chorus" },
+	},
+}

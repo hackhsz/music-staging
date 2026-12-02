@@ -114,8 +114,9 @@ local function paintGuide(key: Key, color: Color3, level: number, beatsAway: num
 	end
 end
 
--- parent takes the code-built grid; gui is the PadHud layer, without which only the grid can draw.
-function StepPad.new(parent: Instance, gui: ScreenGui?): StepPad
+-- built is the Built layer, where the grid is authored; gui is the PadHud layer, without which
+-- only the grid can draw.
+function StepPad.new(built: ScreenGui?, gui: ScreenGui?): StepPad
 	local scope = Fusion.scoped(Fusion)
 	local values = Values.new(scope)
 	local fields = {
@@ -133,7 +134,7 @@ function StepPad.new(parent: Instance, gui: ScreenGui?): StepPad
 	}
 	local self = setmetatable(fields :: any, StepPad) :: StepPad
 
-	self.nodes = FusionTemplate.Pad(scope, parent, gui, values, {
+	self.nodes = FusionTemplate.Pad(scope, built, gui, values, {
 		OnPress = function(entry: Entry, input: InputObject)
 			self:_press(entry, input)
 		end,
@@ -261,7 +262,12 @@ function StepPad.setGrid(self: StepPad, columns: number?, rows: number?, labels:
 			local text = if labels ~= nil then labels[index + 1] or "" else ""
 
 			index += 1
-			table.insert(self.grid, FusionTemplate.GridButton(gridScope, self.nodes.frame, x, y, text, props))
+
+			local button = FusionTemplate.GridButton(gridScope, self.nodes, x, y, text, props)
+
+			if button ~= nil then
+				table.insert(self.grid, button)
+			end
 		end
 	end
 end

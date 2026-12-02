@@ -1,5 +1,6 @@
 -- The onBeat judge: finds the landing or press each beat is graded on and grades it with
--- CoreRules, for plain steps, zones, freezes, poses, claps and rushes.
+-- CoreRules, for plain steps, zones, holds on one tile or any of several, shapes to clear,
+-- freezes, poses, claps and rushes.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -7,6 +8,7 @@ local Timing = require(Shared:WaitForChild("Core"):WaitForChild("Timing"))
 local CoreRules = require(Shared:WaitForChild("Core"):WaitForChild("CoreRules"))
 local SongSchema = require(Shared:WaitForChild("Music"):WaitForChild("SongSchema"))
 local Audit = require(script.Parent.Audit)
+local Sets = require(script.Parent.Sets)
 local Verdicts = require(script.Parent.Verdicts)
 
 local finalizeStep = Verdicts.finalizeStep
@@ -166,6 +168,21 @@ local function onBeatZonePlacement(state: any, zone: { any }, beatClock: number,
 	return nil, fallback
 end
 
+-- A hold is held on the tile it began on; for a hold on any of several tiles, the one landed on.
+local function startHold(state: any, step: any, stepIndex: number, result: any, beatClock: number, tile: any)
+	local start = beatClock - state.session.startTime
+
+	state.holding = {
+		step = step,
+		stepIndex = stepIndex,
+		tile = tile,
+		grade = result.grade,
+		deltaMs = result.deltaMs,
+		startRawElapsed = start,
+		endRawElapsed = start + (tonumber(step.holdSeconds) or 0.35),
+	}
+end
+
 local function judgeOnBeatZone(
 	player: Player,
 	state: any,
@@ -215,8 +232,37 @@ local function judgeOnBeatZone(
 	end
 
 	state.attemptedSteps[stepIndex] = true
+
+	if result.accepted and step.type == "hold" then
+		startHold(state, step, stepIndex, result, beatClock, landing or state.currentCoord)
+
+		return true
+	end
+
 	state.session:advance()
 	finalizeStep(player, state, step, stepIndex, result, now)
+
+	return true
+end
+
+-- A shape is cleared by standing on each of its tiles, in any order, before its time runs out;
+-- Judge's updateHolding counts the visits from the beat on.
+local function judgeOnBeatAll(state: any, step: any, stepIndex: number, beatClock: number, now: number): boolean
+	if now < beatClock then
+		return false
+	end
+
+	local start = beatClock - state.session.startTime
+	state.attemptedSteps[stepIndex] = true
+	state.holding = {
+		kind = "all",
+		step = step,
+		stepIndex = stepIndex,
+		visited = {},
+		count = 0,
+		startRawElapsed = start,
+		endRawElapsed = start + (tonumber(step.holdSeconds) or 0),
+	}
 
 	return true
 end
@@ -477,6 +523,19 @@ local function judgeOnBeat(
 ): boolean
 	local beatClock = state.session.startTime + targetTime + timingOffset
 
+	if not Sets.plays(state, step) then
+		state.attemptedSteps[stepIndex] = true
+		state.skippedSteps = (state.skippedSteps or 0) + 1
+		state.session:advance()
+		Verdicts.finishSkipped(player, state, now)
+
+		return true
+	end
+
+	if SongSchema.isAll(step) then
+		return judgeOnBeatAll(state, step, stepIndex, beatClock, now)
+	end
+
 	if step.type == "danger" then
 		return judgeOnBeatDanger(player, state, step, stepIndex, beatClock, now)
 	end
@@ -520,14 +579,7 @@ local function judgeOnBeat(
 	end
 
 	if result.accepted and step.type == "hold" then
-		state.holding = {
-			step = step,
-			stepIndex = stepIndex,
-			grade = result.grade,
-			deltaMs = result.deltaMs,
-			startRawElapsed = targetTime + timingOffset,
-			endRawElapsed = targetTime + (tonumber(step.holdSeconds) or 0.35) + timingOffset,
-		}
+		startHold(state, step, stepIndex, result, beatClock, step)
 
 		return true
 	end

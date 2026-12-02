@@ -328,7 +328,7 @@ function RivalController._plan(self: RivalController, random: Random, bpm: numbe
 		local plan = "Miss"
 		local offset = Timing.OnBeatLateGrace * MISS_LATE_GRACES
 
-		if not hasCoord(step) or step.type == "item" then
+		if not hasCoord(step) or step.type == "item" or step.emerge ~= nil then
 			plan = "skip"
 			offset = 0
 		elseif step.type == "danger" then

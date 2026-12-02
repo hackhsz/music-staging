@@ -89,7 +89,7 @@ function AbilityPicker._buildGrid(self: AbilityPicker)
 	local shown = {}
 
 	for _, ability in AbilityCatalog.Abilities do
-		if group == "all" or AbilityCatalog.groupOf(ability) == group then
+		if ability.retired ~= true and (group == "all" or AbilityCatalog.groupOf(ability) == group) then
 			table.insert(shown, ability)
 		end
 	end

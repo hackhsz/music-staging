@@ -11,7 +11,7 @@ local WRITTEN = {
 	"UserId", "SongId", "Title", "Difficulty", "Mode", "Layout", "Tutorial", "Slot", "StepCount", "Life", "MaxLife",
 	"Judged", "Score", "Combo", "MaxCombo", "Multiplier", "Grades.Perfect", "Grades.Great", "Grades.Good",
 	"Grades.Bad", "Grades.Miss", "Hype", "FeverUntil", "FeverActivations", "ShieldReady", "Paused", "Completed",
-	"Failed", "Abilities",
+	"Failed", "Abilities", "Pattern", "SetsCleared", "SetResults",
 }
 
 local function fakeRun(values: { [string]: any }): any

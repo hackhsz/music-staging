@@ -10,14 +10,11 @@ local Bind = require(Client.Interface.Utils.Bind)
 local UiKit = require(Client.Interface.Utils.UiKit)
 local VisibleCullState = require(Client.Interface.Utils.VisibleCullState)
 
-local Colors = UiKit.Colors
 local OnEvent = Fusion.OnEvent
 local peek = Fusion.peek
 
 local GRID_BUTTON_SIZE = 72
 local BUTTON_GAP = 6
-local MARGIN = 16
-local IDLE_TRANSPARENCY = 0.4
 local KEYS_NAME = "Keys"
 local PRESS_NAME = "Press"
 
@@ -54,8 +51,9 @@ export type Nodes = {
 	-- The step keys by direction ("dx,dy").
 	keys: { [string]: Key },
 	clapKey: Key?,
-	-- The grid's holder, built here: the floor has no authored pad.
-	frame: Frame,
+	-- The grid's holder, authored as StepPad in the Built layer, with the Cell each tile copies.
+	frame: Frame?,
+	cell: TextButton?,
 	keysShown: Fusion.Computed<boolean>,
 }
 
@@ -121,17 +119,12 @@ end
 -- under the right, shown while the pad is up and no grid stands in for them.
 function FusionTemplate.Pad(
 	scope: Scope,
-	parent: Instance,
+	built: ScreenGui?,
 	gui: ScreenGui?,
 	values: Values.Values,
 	props: Props
 ): Nodes
-	local frame: Frame = UiKit.create("Frame", {
-		Name = "StepPad",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, MARGIN, 1, -MARGIN),
-		BackgroundTransparency = 1,
-	}, parent)
+	local frame: Frame? = UiKit.authored(built, "StepPad", "Frame")
 	local clusters: { GuiObject } = {}
 	local nodes: Nodes = {
 		clusters = clusters,
@@ -140,13 +133,13 @@ function FusionTemplate.Pad(
 		keys = {},
 		clapKey = nil,
 		frame = frame,
+		cell = UiKit.authored(frame, "Cell", "TextButton"),
 		keysShown = scope:Computed(function(use)
 			return use(values.Visible) and use(values.Grid) == nil and #clusters > 0
 		end),
 	}
 	local specs: { [Key]: KeySpec } = {}
 
-	table.insert(scope, frame)
 	Bind.props(scope, frame, {
 		Visible = scope:Computed(function(use)
 			return use(values.Visible) and use(values.Grid) ~= nil
@@ -246,25 +239,31 @@ function FusionTemplate.Pad(
 	return nodes
 end
 
--- One tile of the grid, built here, standing for the floor tile at x, y.
+-- One tile of the grid, a copy of the authored Cell, standing for the floor tile at x, y.
 function FusionTemplate.GridButton(
 	scope: Scope,
-	frame: Frame,
+	nodes: Nodes,
 	x: number,
 	y: number,
 	text: string,
 	props: Props
-): GridButton
+): GridButton?
+	local frame, cell = nodes.frame, nodes.cell
+
+	if frame == nil or cell == nil then
+		return nil
+	end
+
 	local step = GRID_BUTTON_SIZE + BUTTON_GAP
-	local button = UiKit.button(frame, ("Pad_%d_%d"):format(x, y), text, Colors.White, {
-		BackgroundTransparency = IDLE_TRANSPARENCY,
-		Position = UDim2.fromOffset((x - 1) * step, (y - 1) * step),
-		Size = UDim2.fromOffset(GRID_BUTTON_SIZE, GRID_BUTTON_SIZE),
-	})
+	local button = cell:Clone()
 	local entry: GridButton = { button = button, tile = { x = x, y = y } }
 
-	table.insert(scope, button)
 	Bind.props(scope, button, {
+		Name = ("Pad_%d_%d"):format(x, y),
+		Position = UDim2.fromOffset((x - 1) * step, (y - 1) * step),
+		Text = text,
+		Visible = true,
+		Parent = frame,
 		[OnEvent("InputBegan")] = function(input: InputObject)
 			props.OnPress(entry, input)
 		end,

@@ -1,6 +1,6 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local FunnelCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("FunnelCatalog"))
+local Funnels = require(Shared:WaitForChild("Analytics"):WaitForChild("Funnels"))
 local OnboardingCatalog = require(Shared:WaitForChild("Catalogs"):WaitForChild("OnboardingCatalog"))
 local SongSchema = require(Shared:WaitForChild("Music"):WaitForChild("SongSchema"))
 local TutorialChart = require(Shared:WaitForChild("Music"):WaitForChild("TutorialChart"))
@@ -22,11 +22,18 @@ return {
 
 		for drill = 1, TutorialChart.DrillCount do
 			for _, step in TutorialChart.build(drill).steps do
-				seen[step.type or "tap"] = true
+				local zone = SongSchema.zoneOf(step)
+				local kind = step.type or "tap"
+
+				if zone ~= nil and kind == "shape" then
+					kind = if SongSchema.isConnectedZone(zone) then "zone" else "either"
+				end
+
+				seen[kind] = true
 			end
 		end
 
-		for _, kind in { "tap", "shape", "hold", "clap", "danger" } do
+		for _, kind in { "tap", "either", "zone", "hold" } do
 			assert(seen[kind], "no " .. kind .. " step")
 		end
 	end,
@@ -46,10 +53,6 @@ return {
 			local last = { x = 3, y = 3 }
 
 			for _, step in TutorialChart.build(drill).steps do
-				if step.type == "danger" or step.type == "clap" then
-					continue
-				end
-
 				local moves = math.abs(step.x - last.x) + math.abs(step.y - last.y)
 				assert(moves <= 2, ("drill %d beat %.2f is %d tiles away"):format(drill, step.beat, moves))
 				last = step
@@ -70,7 +73,7 @@ return {
 					onStart = onStart or (tile.x == 3 and tile.y == 3)
 				end
 
-				local landed = if step.type == "danger" then not onStart elseif step.type == "clap" then false else onStart
+				local landed = onStart
 
 				if not landed then
 					misses += 1
@@ -90,11 +93,11 @@ return {
 
 	["every drill and onboarding step has a funnel step"] = function()
 		for _, drill in TutorialChart.Drills do
-			assert(FunnelCatalog.stepIndex("onboarding", drill.funnelStep) ~= nil, drill.funnelStep)
+			assert(Funnels.StepOf("Onboarding", drill.funnelStep) ~= nil, drill.funnelStep)
 		end
 
 		for _, tip in OnboardingCatalog.Tips do
-			assert(FunnelCatalog.stepIndex("onboarding", "tip_" .. tip.id) ~= nil, "tip_" .. tip.id)
+			assert(Funnels.StepOf("Onboarding", "tip_" .. tip.id) ~= nil, "tip_" .. tip.id)
 			assert(OnboardingCatalog.isStep(tip.id), tip.id)
 		end
 
@@ -103,11 +106,11 @@ return {
 	end,
 
 	["server-only funnel steps cannot be reported by the client"] = function()
-		expect(FunnelCatalog.isClientStep("onboarding", "tutorial_done"), false, "tutorial_done")
-		expect(FunnelCatalog.isClientStep("onboarding", "drill_step"), false, "drill_step")
-		expect(FunnelCatalog.isClientStep("shop", "purchased"), false, "purchased")
-		expect(FunnelCatalog.isClientStep("run", "started"), false, "run started")
-		expect(FunnelCatalog.isClientStep("nope", "opened"), false, "unknown funnel")
-		expect(FunnelCatalog.isClientStep("onboarding", "loaded"), true, "loaded")
+		expect(Funnels.IsClientStep("Onboarding", "tutorial_done"), false, "tutorial_done")
+		expect(Funnels.IsClientStep("Onboarding", "drill_step"), false, "drill_step")
+		expect(Funnels.IsClientStep("Shop", "purchased"), false, "purchased")
+		expect(Funnels.IsClientStep("Run", "started"), false, "run started")
+		expect(Funnels.IsClientStep("nope", "opened"), false, "unknown funnel")
+		expect(Funnels.IsClientStep("Onboarding", "loaded"), true, "loaded")
 	end,
 }

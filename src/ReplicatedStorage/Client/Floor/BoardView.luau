@@ -63,18 +63,16 @@ local STAGE_RIPPLE_WIDTH = 0.9
 -- is the one bright, changing thing on the floor.
 local PAD_IDLE = Color3.fromRGB(14, 12, 16)
 local PAD_IDLE_ALT = Color3.fromRGB(24, 21, 28)
--- Only the tile to reach now is lit, every target in the one pink and told apart by
--- its icon (any-tile, hold, clap), danger alone in red; the one after it is a faint
--- outline, so a busy stretch never reads as several targets.
+-- The pattern spec's tile vocabulary, the same wherever a floor is drawn. Only the step to
+-- play now is lit: a must-step solid pink, an either/or hollow pink with a diamond, a zone
+-- tinted inside one white outline, a hold pink that drains, a shape to clear in yellow. The
+-- step after it is a white outline, a whole set as one read, and nothing further shows.
 local PAD_STEP_COLOR = Color3.fromRGB(255, 70, 170)
-local PAD_NEXT_COLOR = Color3.fromRGB(120, 112, 140)
+local PAD_NEXT_COLOR = Color3.new(1, 1, 1)
 local PAD_NEXT_OUTLINE_THICKNESS = 0.25
--- A next note bigger than this is too much to read ahead, so it gets no outline.
-local PAD_PREVIEW_MAX_TILES = 4
-local PAD_PATTERN_TINT = 0.6
-local PAD_PATTERN_TINT_FAR = 0.3
-local PAD_PATTERN_OUTLINE_COLOR = Color3.fromRGB(200, 60, 140)
-local PAD_PATTERN_OUTLINE_THICKNESS = 0.15
+local PAD_ZONE_TINT = 0.35
+local PAD_ZONE_OUTLINE_COLOR = Color3.new(1, 1, 1)
+local PAD_SHAPE_COLOR = Color3.fromRGB(255, 214, 60)
 -- One colour for every ability pickup, so none passes for a step or a bonus.
 local PAD_PICKUP_COLOR = Color3.fromRGB(80, 235, 130)
 local PAD_PICKUP_LABEL_STUDS = Vector2.new(9, 2.2)
@@ -89,6 +87,9 @@ local PAD_KIND_COLORS: { [string]: Color3 } = {
 	hold = PAD_STEP_COLOR,
 	clap = PAD_STEP_COLOR,
 	rush = PAD_STEP_COLOR,
+	either = PAD_STEP_COLOR,
+	zone = PAD_STEP_COLOR,
+	all = PAD_SHAPE_COLOR,
 }
 local PAD_DANGER_FILL = Color3.fromRGB(58, 10, 8)
 local PAD_DANGER_LEVEL = Color3.fromRGB(190, 34, 24)
@@ -129,12 +130,22 @@ local PAD_KIND_TONES: { [string]: { deep: Color3, bright: Color3 } } = {
 	hold = { deep = Color3.fromRGB(100, 40, 200), bright = Color3.fromRGB(215, 170, 255) },
 	clap = { deep = Color3.fromRGB(210, 150, 0), bright = Color3.fromRGB(255, 245, 140) },
 	danger = { deep = Color3.fromRGB(120, 6, 6), bright = Color3.fromRGB(255, 95, 40) },
+	all = { deep = Color3.fromRGB(200, 140, 0), bright = Color3.fromRGB(255, 240, 130) },
 }
-local PAD_KIND_ALIASES: { [string]: string } =
-	{ slide = "single", pose = "single", rush = "single", shape = "single", hold = "single", clap = "single" }
+local PAD_KIND_ALIASES: { [string]: string } = {
+	slide = "single",
+	pose = "single",
+	rush = "single",
+	shape = "single",
+	hold = "single",
+	clap = "single",
+	either = "single",
+	zone = "single",
+}
 -- A plain step has no icon; the others carry one so they read without colour.
 local PAD_KIND_ICONS: { [string]: string } = {
 	shape = "Diamond",
+	either = "Diamond",
 	hold = "Pause",
 	pose = "Pause",
 	clap = "Clap",
@@ -230,7 +241,7 @@ export type PadTelegraph = {
 	poseBeats: number?,
 	progress: number?,
 	runLeft: number?,
-	patternPath: { { x: number, y: number } }?,
+	cleared: { [number]: boolean }?,
 }
 
 type PadBar = { cframe: CFrame, size: Vector3, color: Color3, transparency: number? }
@@ -2265,7 +2276,7 @@ function BoardView:renderPad(now: number, telegraphs: { PadTelegraph }, dancer: 
 	for index, telegraph in telegraphs do
 		if ranks[index] == 1 then
 			table.insert(nextGroup, telegraph)
-		elseif ranks[index] == 2 and telegraph.kind ~= "clap" and #padTiles(telegraph) <= PAD_PREVIEW_MAX_TILES then
+		elseif ranks[index] == 2 and telegraph.kind ~= "clap" then
 			self:_addOutline(bars, padTiles(telegraph), PAD_NEXT_COLOR, PAD_NEXT_OUTLINE_THICKNESS)
 		end
 
@@ -2279,6 +2290,8 @@ function BoardView:renderPad(now: number, telegraphs: { PadTelegraph }, dancer: 
 	for _, telegraph in telegraphs do
 		if telegraph.kind == "hold" and telegraph.beatsAway <= 0 and Board.isValidCoord(telegraph.x, telegraph.y) then
 			holding = self:_paintHold(telegraph, dancer, rise, counts, mark) or holding
+		elseif telegraph.kind == "all" and telegraph.beatsAway <= 0 then
+			self:_paintShape(bars, telegraph, rise)
 		end
 	end
 
@@ -2317,27 +2330,19 @@ function BoardView:renderPad(now: number, telegraphs: { PadTelegraph }, dancer: 
 			self:_addClapMark(bars, spot.x, spot.y, color)
 		end
 	elseif lead ~= nil then
-		local tiles = {}
-
-		for _, telegraph in nextGroup do
-			for _, tile in padTiles(telegraph) do
-				table.insert(tiles, tile)
-				rise(tile.x, tile.y, PAD_KIND_COLORS[telegraph.kind] or PAD_STEP_COLOR, padLevel(telegraph))
-				mark(tile.x, tile.y, telegraph.kind)
+		local function count(tile: { x: number, y: number }, telegraph: PadTelegraph)
+			-- The count stays on after the dancer arrives: a step is Perfect when it lands
+			-- on the beat, so standing early still has to watch for it.
+			if telegraph.beatsAway > 0 and Board.isValidCoord(tile.x, tile.y) then
+				leadCounts[tile.x][tile.y] = padCount(telegraph.beatsAway)
 			end
 		end
 
-		if not holding and not lead.hidden and lead.patternPath ~= nil then
-			self:_paintPatternPath(bars, lead, colors, levels, marks)
+		for _, telegraph in nextGroup do
+			self:_paintLead(bars, telegraph, dancer, colors, rise, mark, count)
 		end
 
 		local path = if lead.kind == "slide" and type(lead.path) == "table" and #lead.path > 0 then lead.path else nil
-
-		-- The count stays on after the dancer arrives: a step is Perfect when it lands
-		-- on the beat, so standing early still has to watch for it.
-		if lead.beatsAway > 0 and Board.isValidCoord(lead.x, lead.y) then
-			leadCounts[lead.x][lead.y] = padCount(lead.beatsAway)
-		end
 
 		if path ~= nil then
 			for index = 1, #path - 1 do
@@ -2413,27 +2418,77 @@ function BoardView:renderPad(now: number, telegraphs: { PadTelegraph }, dancer: 
 	self:_paintRim(event, eventMix)
 end
 
-function BoardView:_paintPatternPath(
+-- The step to play now. A set the dancer already stands in reads as done: only their tile
+-- stays lit, the rest of it gone at once.
+function BoardView:_paintLead(
 	bars: { PadBar },
-	lead: PadTelegraph,
+	telegraph: PadTelegraph,
+	dancer: { x: number, y: number }?,
 	colors: { { Color3 } },
-	levels: { [number]: { [number]: PadLevel } },
-	marks: { [number]: { [number]: PadMark } }
+	rise: (number, number, Color3, number, Color3?) -> (),
+	mark: (number, number, string) -> (),
+	count: ({ x: number, y: number }, PadTelegraph) -> ()
 )
-	local path = lead.patternPath :: { { x: number, y: number } }
+	local tiles = padTiles(telegraph)
+	local kind = telegraph.kind
+	local level = padLevel(telegraph)
+	local set = #tiles > 1 and (kind == "either" or kind == "zone" or kind == "hold")
 
-	for index, tile in path do
-		if not Board.isValidCoord(tile.x, tile.y) then
-			break
+	if set and dancer ~= nil and standsOn(tiles, dancer) then
+		rise(dancer.x, dancer.y, PAD_STEP_COLOR, level)
+		mark(dancer.x, dancer.y, if kind == "hold" then "hold" else "single")
+		count(dancer, telegraph)
+
+		return
+	end
+
+	if kind == "zone" then
+		for _, tile in tiles do
+			if Board.isValidCoord(tile.x, tile.y) then
+				colors[tile.x][tile.y] = padIdleColor(tile.x, tile.y):Lerp(PAD_STEP_COLOR, PAD_ZONE_TINT)
+			end
 		end
 
-		if levels[tile.x][tile.y] == nil and marks[tile.x][tile.y] == nil then
-			local far = (index - 1) / math.max(#path - 1, 1)
-			local tint = PAD_PATTERN_TINT + (PAD_PATTERN_TINT_FAR - PAD_PATTERN_TINT) * far
-			colors[tile.x][tile.y] = padIdleColor(tile.x, tile.y):Lerp(PAD_STEP_COLOR, tint)
-			self:_addOutline(bars, { tile }, PAD_PATTERN_OUTLINE_COLOR, PAD_PATTERN_OUTLINE_THICKNESS)
+		self:_addOutline(bars, tiles, PAD_ZONE_OUTLINE_COLOR)
+		count(if dancer ~= nil then Board.nearestTile(tiles, dancer) else tiles[1], telegraph)
+	elseif kind == "either" or kind == "all" or set then
+		self:_addOutline(bars, tiles, PAD_KIND_COLORS[kind] or PAD_STEP_COLOR)
+
+		for _, tile in tiles do
+			mark(tile.x, tile.y, kind)
+			count(tile, telegraph)
+		end
+	else
+		for _, tile in tiles do
+			rise(tile.x, tile.y, PAD_KIND_COLORS[kind] or PAD_STEP_COLOR, level)
+			mark(tile.x, tile.y, kind)
+		end
+
+		count(telegraph, telegraph)
+	end
+end
+
+-- A shape being cleared: its tiles not yet stood on keep their yellow outline and drain with
+-- the time left; a tile stood on is gone.
+function BoardView:_paintShape(bars: { PadBar }, telegraph: PadTelegraph, rise: (number, number, Color3, number, Color3?) -> ())
+	local holdBeats = math.max(telegraph.holdBeats or 0, 1e-3)
+	local remaining = holdBeats + telegraph.beatsAway
+
+	if remaining <= 0 then
+		return
+	end
+
+	local cleared = telegraph.cleared or {}
+	local left = {}
+
+	for index, tile in padTiles(telegraph) do
+		if not cleared[index] then
+			table.insert(left, tile)
+			rise(tile.x, tile.y, PAD_SHAPE_COLOR, math.clamp(remaining / holdBeats, 0, 1))
 		end
 	end
+
+	self:_addOutline(bars, left, PAD_SHAPE_COLOR)
 end
 
 function BoardView:_paintPadTile(

@@ -26,7 +26,7 @@ return {
 	end,
 
 	["a harder chart of a song never has fewer stars"] = function()
-		local order = { easy = 1, normal = 2, hard = 3, expert = 4 }
+		local order = { easy = 1, normal = 2, hard = 3 }
 		local bySong: { [string]: { any } } = {}
 
 		for _, map in SongMapCatalog.Maps do
@@ -54,7 +54,7 @@ return {
 			SongMapCatalog.starRating(chart("normal", 2, 150)) > SongMapCatalog.starRating(chart("normal", 1, 100)),
 			"denser and faster"
 		)
-		expect(SongMapCatalog.starRating(chart("expert", 3, 160)), 5, "dense fast expert")
+		expect(SongMapCatalog.starRating(chart("hard", 3, 160)), 5, "dense fast hard")
 	end,
 
 	["items and danger tiles are not counted as notes"] = function()

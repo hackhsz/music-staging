@@ -14,6 +14,7 @@ SongSchema.StepTypes = {
 	pose = true,
 	clap = true,
 	rush = true,
+	all = true,
 }
 SongSchema.Energies = {
 	calm = true,
@@ -105,6 +106,51 @@ end
 -- A shape is a note outside any event that any tile of its `zone` satisfies.
 function SongSchema.isShape(step: any): boolean
 	return type(step) == "table" and step.type == "shape"
+end
+
+-- An all step is cleared by standing on every tile of its `zone`, in any order, before
+-- holdSeconds run out.
+function SongSchema.isAll(step: any): boolean
+	return type(step) == "table" and step.type == "all"
+end
+
+-- Whether a zone's tiles touch, read as one area, or stand apart as an either/or.
+function SongSchema.isConnectedZone(zone: { { x: number, y: number } }): boolean
+	if #zone == 0 then
+		return false
+	end
+
+	local wanted: { [number]: boolean } = {}
+
+	for _, tile in zone do
+		wanted[tile.x * 100 + tile.y] = true
+	end
+
+	local seen = { [zone[1].x * 100 + zone[1].y] = true }
+	local stack = { zone[1] }
+	local count = 1
+
+	while #stack > 0 do
+		local tile = table.remove(stack) :: { x: number, y: number }
+
+		for _, offset in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+			local x, y = tile.x + offset[1], tile.y + offset[2]
+			local key = x * 100 + y
+
+			if wanted[key] and not seen[key] then
+				seen[key] = true
+				count += 1
+				table.insert(stack, { x = x, y = y })
+			end
+		end
+	end
+
+	return count == #zone
+end
+
+-- A hold with a `zone` may be held on any one of its tiles.
+function SongSchema.takesZone(step: any): boolean
+	return SongSchema.isShape(step) or SongSchema.isAll(step) or (type(step) == "table" and step.type == "hold" and step.zone ~= nil)
 end
 
 -- A pose is held still on the tile the player already stands on, from its beat
@@ -382,11 +428,11 @@ local function validateEventSteps(map: any): (boolean, string)
 			if not ok then
 				return false, reason
 			end
-		elseif SongSchema.isShape(step) then
+		elseif SongSchema.takesZone(step) then
 			local zone = SongSchema.zoneOf(step)
 
 			if zone == nil or not tileList(zone, 2, SongSchema.MaxZoneTiles) or not inZone(step, zone) then
-				return false, ("step %d: a shape needs 2 to %d tiles holding its own tile"):format(index, SongSchema.MaxZoneTiles)
+				return false, ("step %d: a %s needs 2 to %d tiles holding its own tile"):format(index, step.type, SongSchema.MaxZoneTiles)
 			end
 		elseif SongSchema.isFreeze(step) or step.zone ~= nil or step.hidden ~= nil then
 			return false, ("step %d is a freeze, zone or hidden step outside any event"):format(index)
@@ -608,6 +654,10 @@ function SongSchema.validate(map: any): (boolean, string)
 
 		if step.type == "hold" and step.holdSeconds ~= nil and (type(step.holdSeconds) ~= "number" or step.holdSeconds <= 0) then
 			return false, ("step %d holdSeconds must be positive"):format(index)
+		end
+
+		if step.type == "all" and (type(step.holdSeconds) ~= "number" or step.holdSeconds <= 0) then
+			return false, ("step %d all needs a positive holdSeconds"):format(index)
 		end
 
 		if step.type == "item" and (step.path ~= nil or step.holdSeconds ~= nil) then

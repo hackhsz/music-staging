@@ -42,6 +42,7 @@ return {
 		expect(loadout[1], "overdrive", "kept the first")
 		expect(table.find(loadout, "nope"), nil, "unknown dropped")
 		expect(#AbilityCatalog.sanitizeLoadout(nil), AbilityCatalog.Slots, "nil loadout")
+		expect(table.find(AbilityCatalog.sanitizeLoadout({ "safe-steps" }), "safe-steps"), nil, "a retired one dropped")
 	end,
 
 	["charge comes from good grades only and caps at the bar"] = function()
@@ -93,11 +94,12 @@ return {
 		expect((Abilities.judge(state, "Miss", nil, 3)), "Miss", "spent")
 	end,
 
-	["safe steps only forgive danger tiles"] = function()
-		local state = charged({ "safe-steps" })
-		fire(state, 1, 0, 1)
-		expect((Abilities.judge(state, "Miss", "danger", 2)), "Great", "danger")
-		expect((Abilities.judge(state, "Miss", "tap", 2)), "Miss", "tap")
+	["retired abilities never reach a loadout"] = function()
+		for _, ability in AbilityCatalog.Abilities do
+			if ability.retired then
+				expect(table.find(Abilities.new({ ability.id }).loadout, ability.id), nil, ability.id)
+			end
+		end
 	end,
 
 	["steady feet and golden touch lift grades a tier each"] = function()

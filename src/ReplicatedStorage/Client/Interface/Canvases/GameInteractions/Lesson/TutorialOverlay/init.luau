@@ -13,19 +13,12 @@ local UiKit = require(Client.Interface.Utils.UiKit)
 
 local Colors = UiKit.Colors
 local POP_SECONDS = 0.25
-local HIGHLIGHT_THICKNESS = 4
 local HIGHLIGHT_PULSE_SECONDS = 0.6
 local TAP_POP = 1.15
 local CALLOUT_POP = 1.15
 local CALLOUT_POP_SECONDS = 0.2
--- The floor's own colours for each kind of step, so the demo matches the pad.
-local KIND_COLORS: { [string]: Color3 } = {
-	tap = Colors.Pink,
-	shape = Colors.Cyan,
-	hold = Colors.Purple,
-	clap = Colors.Yellow,
-	danger = Colors.Red,
-}
+-- The pad shows every step in its one pink; a zone is the same pink, tinted.
+local ZONE_TINT = 0.6
 local DEMO_BEAT_SECONDS = 0.55
 local DEMO_GRID = 3
 local DEMO_HOME = Vector2.new(2, 2)
@@ -203,22 +196,14 @@ function TutorialOverlay.highlight(self: TutorialOverlay, target: GuiObject?)
 		self.highlightScope = nil
 	end
 
-	if target == nil then
+	local template = self.nodes.highlight
+
+	if target == nil or template == nil then
 		return
 	end
 
 	local scope = self.scope:innerScope()
-	local stroke = scope:New("UIStroke")({
-		Name = "TutorialHighlight",
-		Thickness = HIGHLIGHT_THICKNESS,
-		StrokeSizingMode = Enum.StrokeSizingMode.FixedSize,
-		BorderStrokePosition = Enum.BorderStrokePosition.Outer,
-		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		LineJoinMode = Enum.LineJoinMode.Round,
-		BorderOffset = UDim.new(0, 0),
-		Color = Colors.Yellow,
-		Transparency = 0,
-		ZIndex = 1,
+	local stroke = scope:Hydrate(template:Clone())({
 		Enabled = true,
 		Parent = target,
 	})
@@ -257,10 +242,9 @@ end
 function TutorialOverlay._demoPass(self: TutorialOverlay, kind: string, token: number)
 	local values = self.values
 	local beat = DEMO_BEAT_SECONDS
-	local color = KIND_COLORS[kind] or Colors.Pink
+	local color = Colors.Pink
 	local home = DEMO_HOME
 	local target = Vector2.new(2, 1)
-	local other = Vector2.new(3, 1)
 
 	local function alive(): boolean
 		return self.demoToken == token
@@ -282,37 +266,32 @@ function TutorialOverlay._demoPass(self: TutorialOverlay, kind: string, token: n
 	self:_moveDancer(home.X, home.Y, 0)
 	values.DemoLabel:set("")
 
-	if kind == "clap" then
-		target = home
-	elseif kind == "danger" then
-		paint(home, Colors.Red)
+	if kind == "either" then
+		target = Vector2.new(1, 1)
+		paint(Vector2.new(3, 1), color)
+	elseif kind == "zone" then
+		for x = 1, DEMO_GRID do
+			paint(Vector2.new(x, 1), color)
+			values.DemoTileFades[tile(Vector2.new(x, 1))]:set(ZONE_TINT)
+		end
 	end
 
 	paint(target, color)
 
-	if kind == "shape" then
-		paint(other, color)
-	end
-
 	for count = 3, 1, -1 do
-		values.DemoLabel:set(if kind == "danger" and count == 1 then "MOVE!" else tostring(count))
+		values.DemoLabel:set(tostring(count))
 		TickClock.Wait(beat)
 
 		if not alive() then
 			return
 		end
 
-		if count == 2 and kind ~= "clap" then
+		if count == 2 then
 			self:_moveDancer(target.X, target.Y, beat * 0.9)
 		end
 	end
 
-	if kind == "clap" then
-		values.DemoLabel:set("CLAP!")
-	elseif kind == "danger" then
-		values.DemoLabel:set("DODGED!")
-		paint(home, Colors.Track)
-	elseif kind == "hold" then
+	if kind == "hold" then
 		for left = 3, 1, -1 do
 			values.DemoLabel:set("STAY " .. left)
 			values.DemoTileFades[tile(target)]:set((3 - left) / 3)

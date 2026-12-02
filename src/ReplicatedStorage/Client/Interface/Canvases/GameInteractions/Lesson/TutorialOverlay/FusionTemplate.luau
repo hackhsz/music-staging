@@ -31,6 +31,8 @@ export type Props = {
 
 export type Nodes = {
 	card: GuiObject?,
+	-- The ring a lesson puts around the button it points at, authored disabled on the Card.
+	highlight: UIStroke?,
 	scale: UIScale?,
 	hintScale: UIScale?,
 	dancer: GuiObject?,
@@ -212,6 +214,7 @@ return function(scope: Scope, gui: ScreenGui?, values: Values.Values, props: Pro
 
 	return {
 		card = card,
+		highlight = UiKit.authored(card, "TutorialHighlight", "UIStroke"),
 		scale = if card ~= nil then UiKit.scaleOf(card, "Pop") else nil,
 		hintScale = if hint ~= nil then UiKit.scaleOf(hint, "Pop") else nil,
 		dancer = UiKit.authored(demo, "Dancer", "GuiObject"),

@@ -32,6 +32,13 @@ function RhythmSession:getElapsed(now: number): number
 	return now - self.startTime
 end
 
+-- Fixes song time zero once a run that waited for its dancers is told to go.
+function RhythmSession:begin(startTime: number, sharedStart: number?)
+	self.startTime = startTime
+	self.anchorStart = startTime
+	self.sharedStart = sharedStart
+end
+
 -- Moves the whole run later, as a pause does, on both clocks.
 function RhythmSession:shift(seconds: number)
 	self.startTime += seconds

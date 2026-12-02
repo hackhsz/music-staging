@@ -17,10 +17,9 @@ Timing.DifficultyProfiles = {
 		badWindow = 0.32,
 		maxBeatTravel = 1,
 		travelWindowBeats = 4,
-		cornerStepBeats = 1,
 		onBeatPerfectWindow = 0.07,
 		onBeatGreatWindow = 0.16,
-		stepSeconds = 0.12,
+		stepSeconds = 0.14,
 		highwayLeadSeconds = 1.15,
 		description = "Onboarding charts with forgiving timing and one-tile movement.",
 	},
@@ -32,11 +31,12 @@ Timing.DifficultyProfiles = {
 		goodWindow = Timing.GoodWindow,
 		badWindow = Timing.BadWindow,
 		maxBeatTravel = 2,
-		travelWindowBeats = 3,
-		cornerStepBeats = 1,
+		travelWindowBeats = 2,
+		openingTravelWindowBeats = 4,
+		openingBeats = 32,
 		onBeatPerfectWindow = 0.06,
 		onBeatGreatWindow = 0.14,
-		stepSeconds = 0.1,
+		stepSeconds = 0.12,
 		highwayLeadSeconds = 1.0,
 		description = "Default first playable target with short route planning.",
 	},
@@ -48,10 +48,10 @@ Timing.DifficultyProfiles = {
 		goodWindow = 0.15,
 		badWindow = 0.24,
 		maxBeatTravel = 2,
-		travelWindowBeats = 3,
+		travelWindowBeats = 2,
 		onBeatPerfectWindow = 0.055,
 		onBeatGreatWindow = 0.125,
-		stepSeconds = 0.09,
+		stepSeconds = 0.12,
 		highwayLeadSeconds = 0.85,
 		description = "Tighter timing with denser patterns and more edge routing.",
 	},
@@ -109,6 +109,13 @@ Timing.HoldStartExpiryGrace = 0.05
 Timing.CountdownSeconds = 3
 -- The lesson's card already says what is coming, so its drills count in faster.
 Timing.LessonCountdownSeconds = 2
+-- A song waits for its dancer on the start tile before counting in. In a match it waits for
+-- every dancer, or this long after the first is on theirs. The go is sent this far ahead of
+-- the count-in's first click, so it reaches the client in time. A waiting run's clock sits
+-- this far in the future until then.
+Timing.StartWaitSeconds = 10
+Timing.StartLeadSeconds = 0.35
+Timing.StartPendingSeconds = 3600
 -- The player's input-latency offset is clamped to this either way.
 Timing.MaxTimingOffsetSeconds = 0.25
 Timing.MinTileDwellSeconds = 0.06
@@ -276,18 +283,16 @@ function Timing.grade(hitTime: number, targetTime: number): string
 	})
 end
 
--- Beats between consecutive targets for a difficulty: the "travel window" the
--- player has to walk to the next tile and settle (easy 4 / normal 2 / hard 1 / expert 1).
-function Timing.getTravelWindowBeats(difficulty: string?): number
+-- How many beats ahead a step is shown (the pattern spec's warning time: easy 4, normal 4 for
+-- its opening beats then 2, hard 2). beatsIn counts from the chart's first step.
+function Timing.getTravelWindowBeats(difficulty: string?, beatsIn: number?): number
 	local profile = getDifficultyProfile(difficulty)
-	return profile.travelWindowBeats or 2
-end
 
--- Difficulties with a corner gap keep every target on the dancer's row or
--- column (StraightSteps); nil leaves diagonal targets in.
-function Timing.getCornerStepBeats(difficulty: string?): number?
-	local profile = Timing.DifficultyProfiles[difficulty or Timing.DefaultDifficulty]
-	return if profile ~= nil then profile.cornerStepBeats else nil
+	if profile.openingTravelWindowBeats ~= nil and beatsIn ~= nil and beatsIn < profile.openingBeats then
+		return profile.openingTravelWindowBeats
+	end
+
+	return profile.travelWindowBeats or 2
 end
 
 -- Expert wants a tighter arrive band than easy. Multiplies both edges.

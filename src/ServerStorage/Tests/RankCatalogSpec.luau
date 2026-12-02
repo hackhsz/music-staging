@@ -136,7 +136,7 @@ return {
 		stages = RankCatalog.stages(profile, 8)
 		expect(stages.challenger, nil, "no challenger at the top")
 		expect(stages.threshold, nil, "no threshold at the top")
-		expect(#stages.rows, 10, "the top stage's set")
+		expect(#stages.rows, 5, "the top stage's set")
 		expect(#stages.stageList, #RankCatalog.Ranks, "every stage is listed")
 		expect(stages.stageList[2].state, "done", "a stage already left")
 		expect(stages.stageList[2].challenger, "MIRA", "who guards the way out of it")

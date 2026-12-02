@@ -59,6 +59,19 @@ function FeverSystem.extend(state: any, seconds: number, now: number): boolean
 	return true
 end
 
+-- A pattern set's payoff: Fever now for this long, or this much longer if it is on.
+function FeverSystem.burst(state: any, seconds: number, now: number): boolean
+	if FeverSystem.isActive(state, now) then
+		return FeverSystem.extend(state, seconds, now)
+	end
+
+	state.activeUntil = now + seconds
+	state.nextAllowedAt = math.max(state.nextAllowedAt or 0, now + seconds + FeverSystem.CooldownSeconds)
+	state.activations = (state.activations or 0) + 1
+
+	return true
+end
+
 function FeverSystem.applyHitBonus(state: any, accepted: boolean, now: number): number
 	if not accepted or not FeverSystem.isActive(state, now) then
 		return 0

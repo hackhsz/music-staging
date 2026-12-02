@@ -1,19 +1,15 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local GeneratedDoYouReadMe = require(script.Parent.Songs.GeneratedDoYouReadMe)
-local GeneratedIDontWait = require(script.Parent.Songs.GeneratedIDontWait)
-local GeneratedJustALittleStatic = require(script.Parent.Songs.GeneratedJustALittleStatic)
-local GeneratedOurHearts = require(script.Parent.Songs.GeneratedOurHearts)
-local GeneratedUnderTheStarlight = require(script.Parent.Songs.GeneratedUnderTheStarlight)
+local PatternCompiler = require(Shared.Rhythm.PatternCompiler)
 local SongSchema = require(script.Parent.SongSchema)
-local StraightSteps = require(Shared.Floor.StraightSteps)
-local Timing = require(Shared.Core.Timing)
 local TutorialChart = require(script.Parent.TutorialChart)
+
+local Songs = script.Parent.Songs
 
 local SongMapCatalog = {}
 
-local DIFFICULTY_ORDER = { easy = 1, normal = 2, hard = 3, expert = 4 }
+local DIFFICULTY_ORDER = { easy = 1, normal = 2, hard = 3 }
 -- Star rating: notes a second, scaled by tempo (a faster song asks more of the same
 -- density), plus a step per difficulty for its shorter travel window, then cut into
 -- one to five stars. Items and danger tiles are not notes you step for.
@@ -22,15 +18,29 @@ local STAR_DIFFICULTY_STEP = 0.8
 local STAR_THRESHOLDS = { 1.15, 2.3, 3.2, 4.1 }
 local NOT_NOTES = { item = true, danger = true }
 
--- The songs in play; the others wait in ServerStorage.ArchivedSongs. The first
--- is the default. pack is the song picker tab a song is listed under.
+-- The songs in play, each a folder in Songs (the song, and a pattern chart per difficulty);
+-- the others wait in ServerStorage.ArchivedSongs. The first is the default. pack is the song
+-- picker tab a song is listed under.
 local SONGS = {
-	{ id = "our-hearts", mainDifficulty = "normal", pack = 1, charts = GeneratedOurHearts },
-	{ id = "i-dont-wait", mainDifficulty = "normal", pack = 1, charts = GeneratedIDontWait },
-	{ id = "under-the-starlight", mainDifficulty = "normal", pack = 1, charts = GeneratedUnderTheStarlight },
-	{ id = "just-a-little-static", mainDifficulty = "normal", pack = 2, charts = GeneratedJustALittleStatic },
-	{ id = "do-you-read-me", mainDifficulty = "normal", pack = 2, charts = GeneratedDoYouReadMe },
+	{ id = "our-hearts", mainDifficulty = "normal", pack = 1, folder = "OurHearts" },
+	{ id = "i-dont-wait", mainDifficulty = "normal", pack = 1, folder = "IDontWait" },
+	{ id = "under-the-starlight", mainDifficulty = "normal", pack = 1, folder = "UnderTheStarlight" },
+	{ id = "just-a-little-static", mainDifficulty = "normal", pack = 2, folder = "JustALittleStatic" },
+	{ id = "do-you-read-me", mainDifficulty = "normal", pack = 2, folder = "DoYouReadMe" },
 }
+
+local function chartsOf(folder: Instance): { any }
+	local song = require(folder) :: any
+	local charts = {}
+
+	for _, module in folder:GetChildren() do
+		if module:IsA("ModuleScript") then
+			table.insert(charts, PatternCompiler.compile(song, require(module) :: any))
+		end
+	end
+
+	return charts
+end
 
 -- Each song's main chart is listed under the song's id and each other difficulty
 -- right after it as "<song id>-<difficulty>", all on the same audio.
@@ -39,7 +49,7 @@ local function buildMaps(): { any }
 
 	for _, song in SONGS do
 		local main = song.mainDifficulty
-		local charts = table.clone(song.charts)
+		local charts = chartsOf(Songs:WaitForChild(song.folder))
 
 		table.sort(charts, function(a, b)
 			local first = a.difficulty == main and b.difficulty ~= main
@@ -51,12 +61,6 @@ local function buildMaps(): { any }
 			local map = table.clone(chart)
 			map.id = if chart.difficulty == main then song.id else song.id .. "-" .. chart.difficulty
 			map.pack = song.pack
-
-			local cornerBeats = Timing.getCornerStepBeats(chart.difficulty)
-
-			if cornerBeats ~= nil then
-				map.steps = StraightSteps.apply(map, cornerBeats)
-			end
 			table.insert(maps, map)
 		end
 	end

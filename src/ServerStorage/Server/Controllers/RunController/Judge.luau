@@ -211,6 +211,39 @@ local function processDueItems(player: Player, state: any, now: number)
 	end
 end
 
+-- A shape clears the moment its last tile is stood on; at its end, half its tiles or more is
+-- a Good and fewer a Miss.
+local function updateClearing(player: Player, state: any, holding: any, rawElapsed: number, now: number)
+	local coord = state.currentCoord
+	local zone = holding.step.zone or {}
+
+	if coord ~= nil and rawElapsed >= holding.startRawElapsed then
+		for index, tile in zone do
+			if not holding.visited[index] and sameCoord(coord, tile) then
+				holding.visited[index] = true
+				holding.count += 1
+			end
+		end
+	end
+
+	local cleared = holding.count >= #zone
+
+	if not cleared and rawElapsed < holding.endRawElapsed then
+		return
+	end
+
+	local grade = if cleared then "Perfect" elseif holding.count * 2 >= #zone then "Good" else "Miss"
+
+	state.holding = nil
+	state.session:advance()
+	finalizeStep(player, state, holding.step, holding.stepIndex, {
+		accepted = grade ~= "Miss",
+		grade = grade,
+		reason = if cleared then "shape_cleared" elseif grade == "Miss" then "shape_unfinished" else "shape_partly",
+		withholdTypeBonus = not cleared,
+	}, now)
+end
+
 local function updateHolding(player: Player, state: any, now: number)
 	local holding = state.holding
 
@@ -219,6 +252,12 @@ local function updateHolding(player: Player, state: any, now: number)
 	end
 
 	local rawElapsed = state.session:getElapsed(now)
+
+	if holding.kind == "all" then
+		updateClearing(player, state, holding, rawElapsed, now)
+
+		return
+	end
 
 	if rawElapsed >= holding.endRawElapsed then
 		-- Hold completed: finalize with the timing grade from the initial hit.
@@ -234,7 +273,7 @@ local function updateHolding(player: Player, state: any, now: number)
 		return
 	end
 
-	if sameCoord(state.currentCoord, holding.step) then
+	if sameCoord(state.currentCoord, holding.tile or holding.step) then
 		return
 	end
 

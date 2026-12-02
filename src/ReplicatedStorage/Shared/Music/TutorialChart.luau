@@ -1,5 +1,6 @@
 --!strict
--- The first-join lesson: one short drill per kind of step, each a few tries on
+-- The first-join lesson: one short drill per kind of pad step (must-step, either/or, zone,
+-- hold), each a few tries on
 -- Our Hearts' intro. A drill repeats until enough of its tries land, and only then
 -- does the next one open. Drills play through the normal judge but cannot be
 -- failed, pay nothing and never rank.
@@ -20,7 +21,7 @@ local OUTRO_BEATS = 4
 local DRILL_ID_PATTERN = "^our%-hearts%-tutorial%-(%d+)$"
 
 type Coord = { x: number, y: number }
-type Spec = { at: Coord, type: string?, zone: { Coord }?, danger: Coord? }
+type Spec = { at: Coord, type: string?, zone: { Coord }? }
 export type Drill = {
 	kind: string,
 	title: string,
@@ -32,6 +33,18 @@ export type Drill = {
 
 local function coord(x: number, y: number): Coord
 	return { x = x, y = y }
+end
+
+local function columns(from: number, to: number): { Coord }
+	local tiles = {}
+
+	for x = from, to do
+		for y = 1, 5 do
+			table.insert(tiles, coord(x, y))
+		end
+	end
+
+	return tiles
 end
 
 -- Every drill starts with the dancer on the middle tile (3, 3) and visits it at
@@ -51,22 +64,35 @@ TutorialChart.Drills = {
 		},
 	},
 	{
-		kind = "shape",
-		title = "ANY TILE",
-		text = "BLUE: EITHER TILE COUNTS",
-		hint = "PICK THE CLOSER ONE",
-		funnelStep = "drill_any",
+		kind = "either",
+		title = "EITHER TILE",
+		text = "EITHER TILE COUNTS",
+		hint = "TWO HOLLOW TILES: STEP ON ONE",
+		funnelStep = "drill_either",
 		steps = {
-			{ at = coord(3, 2), type = "shape", zone = { coord(3, 2), coord(2, 2) } },
-			{ at = coord(4, 2), type = "shape", zone = { coord(4, 2), coord(4, 1) } },
-			{ at = coord(4, 3), type = "shape", zone = { coord(4, 3), coord(5, 3) } },
-			{ at = coord(3, 4), type = "shape", zone = { coord(3, 4), coord(4, 4) } },
+			{ at = coord(3, 2), type = "shape", zone = { coord(3, 2), coord(3, 4) } },
+			{ at = coord(2, 3), type = "shape", zone = { coord(2, 3), coord(4, 3) } },
+			{ at = coord(3, 2), type = "shape", zone = { coord(3, 2), coord(3, 4) } },
+			{ at = coord(2, 3), type = "shape", zone = { coord(2, 3), coord(4, 3) } },
+		},
+	},
+	{
+		kind = "zone",
+		title = "ZONE",
+		text = "STAND ANYWHERE INSIDE THE WHITE LINE",
+		hint = "THE CLOSEST TILE IN IT IS ENOUGH",
+		funnelStep = "drill_zone",
+		steps = {
+			{ at = coord(2, 3), type = "shape", zone = columns(1, 2) },
+			{ at = coord(4, 3), type = "shape", zone = columns(4, 5) },
+			{ at = coord(2, 3), type = "shape", zone = columns(1, 2) },
+			{ at = coord(4, 3), type = "shape", zone = columns(4, 5) },
 		},
 	},
 	{
 		kind = "hold",
 		title = "HOLD",
-		text = "LAND ON PURPLE, THEN STAY",
+		text = "LAND ON IT, THEN STAY",
 		hint = "IT DRAINS AS YOU HOLD - WAIT TILL IT'S EMPTY",
 		funnelStep = "drill_hold",
 		steps = {
@@ -74,32 +100,6 @@ TutorialChart.Drills = {
 			{ at = coord(4, 2), type = "hold" },
 			{ at = coord(4, 3), type = "hold" },
 			{ at = coord(3, 3), type = "hold" },
-		},
-	},
-	{
-		kind = "clap",
-		title = "CLAP",
-		text = "YELLOW: CLAP ON THE BEAT",
-		hint = "SPACE, OR THE CLAP BUTTON",
-		funnelStep = "drill_clap",
-		steps = {
-			{ at = coord(3, 3), type = "clap" },
-			{ at = coord(3, 3), type = "clap" },
-			{ at = coord(3, 3), type = "clap" },
-			{ at = coord(3, 3), type = "clap" },
-		},
-	},
-	{
-		kind = "danger",
-		title = "AVOID",
-		text = "RED: GET OFF IT BEFORE 0",
-		hint = "MOVE TO THE PINK TILE IN TIME",
-		funnelStep = "drill_avoid",
-		steps = {
-			{ at = coord(3, 2), danger = coord(3, 3) },
-			{ at = coord(3, 3), danger = coord(3, 2) },
-			{ at = coord(4, 3), danger = coord(3, 3) },
-			{ at = coord(3, 3), danger = coord(4, 3) },
 		},
 	},
 } :: { Drill }
@@ -113,15 +113,13 @@ TutorialChart.PassShare = 0.75
 local MISS_CALLOUTS: { [string]: string } = {
 	late = "TOO LATE",
 	wrong_tile = "WRONG TILE",
-	outside_zone = "MISSED THE BLUE",
+	outside_zone = "OUTSIDE THE LINE",
 	released = "LET GO TOO SOON",
-	danger = "ON THE RED!",
 	no_position = "OFF THE FLOOR",
-	freeze = "MOVED",
 }
 local KIND_MISS_CALLOUTS: { [string]: { [string]: string } } = {
-	clap = { late = "CLAP ON 0" },
-	shape = { wrong_tile = "MISSED THE BLUE" },
+	either = { wrong_tile = "NEITHER TILE" },
+	zone = { wrong_tile = "OUTSIDE THE LINE" },
 }
 
 function TutorialChart.callout(kind: string, grade: string, reason: string?): string
@@ -181,10 +179,6 @@ function TutorialChart.build(drill: number): any
 		end
 
 		table.insert(steps, buildStep(step, beat))
-
-		if step.danger ~= nil then
-			table.insert(steps, { beat = onGrid(beat), x = step.danger.x, y = step.danger.y, type = "danger" })
-		end
 	end
 
 	return {
